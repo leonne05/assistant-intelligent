@@ -29,6 +29,8 @@ class AppointmentAccept(BaseModel):
 class MessageSend(BaseModel):
     confirm: bool
     body: Optional[str] = None
+    channel: Optional[str] = None
+    contact: Optional[str] = None
 
 
 
@@ -113,7 +115,13 @@ def send_appointment_message(meeting_id: str, appointment_id: str, request: Mess
         raise HTTPException(status_code=403, detail="Envoi annulé : il faut confirmer l'envoi (confirm à true).")
 
     try:
-        result = appointment_notifier.send(meeting_id=meeting_id, appointment_id=appointment_id, body=request.body)
+        result = appointment_notifier.send(
+            meeting_id=meeting_id,
+            appointment_id=appointment_id,
+            body=request.body,
+            channel=request.channel,
+            contact=request.contact,
+        )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 

@@ -60,10 +60,11 @@ class AppointmentNotifier(MeetingTool):
             "recipient": appointment["with"],
             "subject": self.build_subject(appointment=appointment),
             "body": self.build_draft_body(appointment=appointment),
+            "available_channels": getattr(self.sender, "available_channels", []),
         }
 
 
-    def send(self, meeting_id, appointment_id, body=None):
+    def send(self, meeting_id, appointment_id, body=None, channel=None, contact=None):
 
         draft = self.build_draft(meeting_id=meeting_id, appointment_id=appointment_id)
 
@@ -78,10 +79,19 @@ class AppointmentNotifier(MeetingTool):
 
             draft["body"] = body
 
+        if channel is not None and channel not in draft["available_channels"]:
+            raise ValueError("Ce moyen d'envoi n'est pas disponible : " + ", ".join(draft["available_channels"]) + ".")
+
         meeting = self.get_meeting(meeting_id=meeting_id)
         appointment = self.find_appointment(meeting=meeting, appointment_id=appointment_id)
 
-        message = self.sender.send(recipient=draft["recipient"], subject=draft["subject"], body=draft["body"])
+        message = self.sender.send(
+            recipient=draft["recipient"],
+            subject=draft["subject"],
+            body=draft["body"],
+            channel=channel,
+            contact=contact,
+        )
         meeting.setdefault("outbox", []).append({**message, "appointment_id": appointment_id})
         appointment["message_sent"] = True
         self.save_meeting(meeting_id=meeting_id)

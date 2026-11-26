@@ -81,11 +81,13 @@ class AppointmentDetector(MeetingTool):
         return (appointment["date"], appointment["time"], appointment["title"].lower())
 
 
-    def detect_in_chunk(self, chunk_text):
+    def detect_in_chunk(self, chunk_text, owner=None):
+
+        owner_text = f"\n\nDétenteur de JARVIS : {owner}" if owner else ""
 
         answer = self.meetings_service.llm_client.ask_paced(
             context=self.context,
-            text_interaction=self.meetings_service.get_calendar_text() + "\n\nExtrait de la réunion :\n" + chunk_text,
+            text_interaction=self.meetings_service.get_calendar_text() + owner_text + "\n\nExtrait de la réunion :\n" + chunk_text,
         )
 
         return self.parse(answer=answer)
@@ -111,7 +113,7 @@ class AppointmentDetector(MeetingTool):
                 continue
 
             try:
-                found = self.detect_in_chunk(chunk_text=chunk_text)
+                found = self.detect_in_chunk(chunk_text=chunk_text, owner=meeting.get("owner"))
             except Exception:
                 failed_chunks += 1
                 continue

@@ -29,6 +29,7 @@ class EventRequest(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     start: str
     end: str
+    kind: Optional[str] = None
 
 
 class ScheduleRequest(BaseModel):
@@ -54,7 +55,7 @@ class AgendaPoint(BaseModel):
 def add_simulated_event(request: EventRequest):
 
     try:
-        return simulated_agenda.add_event(title=request.title, start=request.start, end=request.end)
+        return simulated_agenda.add_event(title=request.title, start=request.start, end=request.end, kind=request.kind)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 

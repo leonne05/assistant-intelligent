@@ -65,19 +65,53 @@ class MeetingAudioProcessor:
                 self.transcribe_part(meeting_id=meeting_id, part_name=part_name, part_bytes=part_bytes)
                 job["done_parts"] = index + 1
 
-            if job["auto_report"]:
-                job["status"] = "reporting"
-                self.write_report(meeting_id=meeting_id, job=job)
-
-            if self.appointment_detector is not None:
-                job["status"] = "detecting"
-                self.detect_appointments(meeting_id=meeting_id, job=job)
+            self.build_outputs(meeting_id=meeting_id, job=job)
 
             job["status"] = "done"
 
         except Exception as error:
             job["status"] = "error"
             job["error"] = str(error)
+
+
+    def build_outputs(self, meeting_id, job):
+
+        if job["auto_report"]:
+            job["status"] = "reporting"
+            self.write_report(meeting_id=meeting_id, job=job)
+
+        if self.appointment_detector is not None:
+            job["status"] = "detecting"
+            self.detect_appointments(meeting_id=meeting_id, job=job)
+
+
+    def finish_live(self, meeting_id):
+        """Fin d'une réunion écoutée en direct : compte rendu et rendez-vous, comme pour un audio envoyé."""
+
+        meeting = self.meetings_service.meetings.get(meeting_id)
+
+        if meeting is None or not meeting["chunks"]:
+            raise ValueError("Aucune parole n'a été transcrite pour cette réunion.")
+
+        job = {
+            "file_name": "écoute en direct",
+            "status": "reporting",
+            "part_count": meeting["chunk_count"],
+            "done_parts": meeting["chunk_count"],
+            "auto_report": True,
+            "report_error": None,
+            "appointment_error": None,
+            "error": None,
+        }
+        self.jobs[meeting_id] = job
+
+        try:
+            self.build_outputs(meeting_id=meeting_id, job=job)
+            job["status"] = "done"
+        except Exception as error:
+            job["status"] = "error"
+            job["error"] = str(error)
+            raise
 
 
     def write_report(self, meeting_id, job):

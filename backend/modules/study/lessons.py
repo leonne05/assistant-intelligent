@@ -65,6 +65,8 @@ class LessonProcessor:
 
         job = self.jobs[course_id]
         course = self.study_service.courses[course_id]
+        had_vocabulary = bool(course.get("vocabulary"))
+        live_chunks = 0 if audios else course["chunk_count"]
 
         try:
             if not course.get("vocabulary") and pdf_groups:
@@ -89,7 +91,17 @@ class LessonProcessor:
                         terms=self.study_service.extract_vocabulary(text=course["transcript"]),
                     )
 
-            if audios:
+            if live_chunks and not course.get("vocabulary"):
+                job["step"] = "recherche du vocabulaire du cours"
+                self.study_service.set_vocabulary(
+                    course_id=course_id,
+                    terms=self.study_service.extract_vocabulary(text=course["transcript"]),
+                )
+
+            if live_chunks and not had_vocabulary and course.get("vocabulary"):
+                first_notes_without_vocabulary = live_chunks
+
+            if audios or live_chunks:
                 if first_notes_without_vocabulary and course.get("vocabulary"):
                     for chunk_index in range(first_notes_without_vocabulary):
                         course["chunk_summaries"][chunk_index] = None

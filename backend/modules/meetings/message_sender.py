@@ -11,9 +11,10 @@ class SimulatedMessageSender:
 
     def __init__(self):
         self.channel = "simulé"
+        self.available_channels = ["sms", "email", "whatsapp"]
 
 
-    def send(self, recipient, subject, body):
+    def send(self, recipient, subject, body, channel=None, contact=None):
 
         return {
             "message_id": uuid.uuid4().hex[:8],
@@ -21,6 +22,8 @@ class SimulatedMessageSender:
             "subject": subject,
             "body": body,
             "channel": self.channel,
+            "requested_channel": channel,
+            "contact": contact,
             "status": "simulated_sent",
             "sent_at": datetime.now().isoformat(timespec="seconds"),
         }
