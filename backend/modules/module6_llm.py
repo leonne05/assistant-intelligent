@@ -1,5 +1,3 @@
-from groq import Groq
-
 from dotenv import load_dotenv
 import os
 import threading
@@ -10,23 +8,15 @@ load_dotenv()
 
 
 class LlmClient:
+    """Parle à Mistral : texte (chat) et transcription audio (Voxtral)."""
+
     def __init__(self):
-        self.text_provider = os.environ.get("LLM_TEXT_PROVIDER", "mistral").lower()
-        self.audio_provider = os.environ.get("LLM_AUDIO_PROVIDER", "mistral").lower()
+        self.text_model = os.environ.get("MISTRAL_TEXT_MODEL", "mistral-small-latest")
+        self.audio_model = "voxtral-mini-latest"
 
-        for provider in (self.text_provider, self.audio_provider):
-            if provider not in ("mistral", "groq"):
-                raise ValueError("Les fournisseurs possibles sont « mistral » et « groq ».")
-
-        self.mistral_text_model = os.environ.get("MISTRAL_TEXT_MODEL", "mistral-small-latest")
-        self.mistral_audio_model = "voxtral-mini-latest"
-        self.groq_text_model = "openai/gpt-oss-120b"
-        self.groq_audio_model = os.environ.get("GROQ_AUDIO_MODEL", "whisper-large-v3")
-
-        self.groq_client = None
         self.mistral_client = None
         self.token_log = []
-        self.tokens_per_minute = 200000 if self.text_provider == "mistral" else 7000
+        self.tokens_per_minute = 200000
 
         self.mistral_interval = 1.1
         self.last_mistral_call = 0
@@ -51,13 +41,6 @@ class LlmClient:
             return content
 
         return "".join(chunk.text for chunk in content if getattr(chunk, "type", None) == "text")
-
-
-    def get_groq_client(self):
-        if self.groq_client is None:
-            self.groq_client = Groq(api_key=os.environ["GROQ_KEY"])
-
-        return self.groq_client
 
 
     def get_mistral_client(self):
@@ -109,21 +92,14 @@ class LlmClient:
 
     def complete(self, messages):
 
-        if self.text_provider == "mistral":
-            self.pace_mistral()
+        self.pace_mistral()
 
-            response = self.get_mistral_client().chat.complete(
-                model=self.mistral_text_model,
-                messages=messages,
-            )
-
-            return self.extract_text(content=response.choices[0].message.content)
-
-        return self.get_groq_client().chat.completions.create(
+        response = self.get_mistral_client().chat.complete(
+            model=self.text_model,
             messages=messages,
-            model=self.groq_text_model,
-            include_reasoning=False,
-        ).choices[0].message.content
+        )
+
+        return self.extract_text(content=response.choices[0].message.content)
 
 
     def ask(self, context, text_interaction):
@@ -172,45 +148,41 @@ class LlmClient:
                 time.sleep(20)
 
 
-    def transcribe(self, audio_file_name, audio_bytes, language, prompt, vocabulary=None):
+    def build_context_bias(self, vocabulary):
+        """Voxtral n'accepte que des mots seuls (pas d'espace ni de virgule), 100 au maximum."""
 
-        if self.audio_provider == "mistral":
-            self.pace_mistral()
+        words = []
 
-            options = {}
+        for term in vocabulary:
+            for word in term.replace(",", " ").split():
+                if word.lower() not in [kept.lower() for kept in words]:
+                    words.append(word)
 
-            if vocabulary:
-                words = []
+        return words[:100]
 
-                for term in vocabulary:
-                    for word in term.replace(",", " ").split():
-                        if word.lower() not in [kept.lower() for kept in words]:
-                            words.append(word)
 
-                options["context_bias"] = words[:100]
+    def transcribe(self, audio_file_name, audio_bytes, language, prompt=None, vocabulary=None):
+        """Transcrit un audio. `prompt` n'est pas utilisé par Voxtral : il reste pour ne pas changer les appels existants."""
 
-            try:
-                transcription = self.get_mistral_client().audio.transcriptions.complete(
-                    model=self.mistral_audio_model,
-                    file={"content": audio_bytes, "file_name": audio_file_name},
-                    language=language,
-                    **options,
-                )
-            except TypeError:
-                transcription = self.get_mistral_client().audio.transcriptions.complete(
-                    model=self.mistral_audio_model,
-                    file={"content": audio_bytes, "file_name": audio_file_name},
-                    language=language,
-                )
+        self.pace_mistral()
 
-            return transcription.text
+        options = {}
 
-        transcription = self.get_groq_client().audio.transcriptions.create(
-            file=(audio_file_name, audio_bytes),
-            model=self.groq_audio_model,
-            language=language,
-            prompt=prompt,
-            temperature=0,
-        )
+        if vocabulary:
+            options["context_bias"] = self.build_context_bias(vocabulary=vocabulary)
+
+        try:
+            transcription = self.get_mistral_client().audio.transcriptions.complete(
+                model=self.audio_model,
+                file={"content": audio_bytes, "file_name": audio_file_name},
+                language=language,
+                **options,
+            )
+        except TypeError:
+            transcription = self.get_mistral_client().audio.transcriptions.complete(
+                model=self.audio_model,
+                file={"content": audio_bytes, "file_name": audio_file_name},
+                language=language,
+            )
 
         return transcription.text

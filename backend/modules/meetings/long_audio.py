@@ -1,17 +1,21 @@
-import time
+from modules.audio_job_processor import AudioJobProcessor
 
 
-class MeetingAudioProcessor:
+class MeetingAudioProcessor(AudioJobProcessor):
+    """Transcrit l'audio d'une réunion, puis écrit le compte rendu et cherche les rendez-vous."""
+
     def __init__(self, meetings_service, splitter, appointment_detector=None):
+        super().__init__(splitter=splitter)
         self.meetings_service = meetings_service
-        self.splitter = splitter
         self.appointment_detector = appointment_detector
-        self.jobs = {}
 
-        self.max_audio_bytes = 600 * 1024 * 1024
-        self.tokens_needed = 5000
-        self.max_attempts = 3
-        self.retry_wait = 30
+        self.busy_statuses = ["splitting", "transcribing", "reporting", "detecting"]
+        self.consent_message = "Autorisation refusée : je n'enregistre pas sans ton accord."
+        self.busy_message = "Un audio est déjà en cours de traitement pour cette réunion."
+
+
+    def wait_for_budget(self):
+        self.meetings_service.llm_client.wait_for_budget(tokens=self.tokens_needed)
 
 
     def prepare(self, meeting_id, audio_file_name, audio_bytes, user_consent, auto_report=True):
@@ -22,56 +26,37 @@ class MeetingAudioProcessor:
             return None
 
         if not user_consent:
-            raise PermissionError("Autorisation refusée : je n'enregistre pas sans ton accord.")
+            raise PermissionError(self.consent_message)
 
         self.meetings_service.check_participants_consent(meeting=meeting)
 
-        if len(audio_bytes) == 0:
-            raise ValueError("Le fichier audio est vide.")
-
-        if len(audio_bytes) > self.max_audio_bytes:
-            raise ValueError("Le fichier audio dépasse 600 Mo.")
-
-        job = self.jobs.get(meeting_id)
-
-        if job is not None and job["status"] in ("splitting", "transcribing", "reporting", "detecting"):
-            raise ValueError("Un audio est déjà en cours de traitement pour cette réunion.")
-
-        self.jobs[meeting_id] = {
-            "file_name": audio_file_name,
-            "status": "splitting",
-            "part_count": 0,
-            "done_parts": 0,
-            "auto_report": auto_report,
-            "report_error": None,
-            "appointment_error": None,
-            "error": None,
-        }
-
-        return self.jobs[meeting_id]
+        return self.start_job(
+            target_id=meeting_id,
+            audio_file_name=audio_file_name,
+            audio_bytes=audio_bytes,
+            user_consent=user_consent,
+            auto_report=auto_report,
+            report_error=None,
+            appointment_error=None,
+        )
 
 
     def process(self, meeting_id, audio_file_name, audio_bytes):
+        self.run_job(target_id=meeting_id, audio_file_name=audio_file_name, audio_bytes=audio_bytes)
 
-        job = self.jobs[meeting_id]
 
-        try:
-            parts = self.splitter.split(audio_file_name=audio_file_name, audio_bytes=audio_bytes)
+    def transcribe_one_part(self, target_id, part_name, part_bytes):
 
-            job["part_count"] = len(parts)
-            job["status"] = "transcribing"
+        return self.meetings_service.transcribe_chunk(
+            meeting_id=target_id,
+            audio_file_name=part_name,
+            audio_bytes=part_bytes,
+            user_consent=True,
+        )
 
-            for index, (part_name, part_bytes) in enumerate(parts):
-                self.transcribe_part(meeting_id=meeting_id, part_name=part_name, part_bytes=part_bytes)
-                job["done_parts"] = index + 1
 
-            self.build_outputs(meeting_id=meeting_id, job=job)
-
-            job["status"] = "done"
-
-        except Exception as error:
-            job["status"] = "error"
-            job["error"] = str(error)
+    def after_transcription(self, target_id, job):
+        self.build_outputs(meeting_id=target_id, job=job)
 
 
     def build_outputs(self, meeting_id, job):
@@ -133,30 +118,9 @@ class MeetingAudioProcessor:
             job["appointment_error"] = str(error)
 
 
-    def transcribe_part(self, meeting_id, part_name, part_bytes):
-
-        for attempt in range(self.max_attempts):
-            try:
-                self.meetings_service.llm_client.wait_for_budget(tokens=self.tokens_needed)
-
-                return self.meetings_service.transcribe_chunk(
-                    meeting_id=meeting_id,
-                    audio_file_name=part_name,
-                    audio_bytes=part_bytes,
-                    user_consent=True,
-                )
-            except (PermissionError, ValueError):
-                raise
-            except Exception:
-                if attempt == self.max_attempts - 1:
-                    raise
-
-                time.sleep(self.retry_wait)
-
-
     def get_status(self, meeting_id):
 
-        job = self.jobs.get(meeting_id)
+        job = self.get_job(target_id=meeting_id)
 
         if job is None:
             return None
