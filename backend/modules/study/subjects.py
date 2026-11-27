@@ -4,6 +4,8 @@ from modules.study.study_tool import StudyTool
 
 
 class SubjectManager(StudyTool):
+    """Range les cours par matière : créer, lister et supprimer les matières, ajouter et numéroter les leçons."""
+
     def __init__(self, course_store, note_searcher):
         super().__init__(course_store=course_store)
         self.note_searcher = note_searcher

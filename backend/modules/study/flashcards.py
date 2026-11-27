@@ -1,24 +1,22 @@
 import csv
 import io
 import json
-import os
 import re
 from datetime import date, datetime
 
-from modules.module6_llm import LlmClient
 from modules.study.study_tool import StudyTool
 
 
 class FlashcardManager(StudyTool):
-    def __init__(self, course_store, llm_client, quiz_maker, subject_manager, study_exporter):
+    """Fait les fiches de révision (question / réponse) d'un cours, les garde et les exporte."""
+
+    def __init__(self, course_store, llm_client, quiz_maker, subject_manager, study_exporter, flashcards_context):
         super().__init__(course_store=course_store)
         self.llm_client = llm_client
         self.quiz_maker = quiz_maker
         self.subject_manager = subject_manager
         self.study_exporter = study_exporter
-        self.flashcards_context = LlmClient.read_file(
-            file_path=os.path.join(os.path.dirname(__file__), "context_flashcards.txt")
-        )
+        self.flashcards_context = flashcards_context
 
         self.max_question_length = 300
         self.max_answer_length = 600

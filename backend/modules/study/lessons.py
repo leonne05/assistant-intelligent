@@ -2,6 +2,8 @@ from modules.study.study_tool import StudyTool
 
 
 class LessonProcessor(StudyTool):
+    """Traite une leçon complète en arrière-plan : vocabulaire, transcription des audios, résumé, puis PDF."""
+
     def __init__(self, course_store, vocabulary_manager, course_summarizer, pdf_processor, long_audio_processor):
         super().__init__(course_store=course_store)
         self.vocabulary_manager = vocabulary_manager

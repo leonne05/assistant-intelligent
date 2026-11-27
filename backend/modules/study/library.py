@@ -5,6 +5,8 @@ from modules.study.study_tool import StudyTool
 
 
 class StudyLibrary(StudyTool):
+    """Bibliothèque : retrouve, exporte et supprime tes quiz, et donne la vue d'ensemble de tes matières."""
+
     def __init__(self, course_store, quiz_maker, subject_manager, revision_planner, study_exporter):
         super().__init__(course_store=course_store)
         self.quiz_maker = quiz_maker

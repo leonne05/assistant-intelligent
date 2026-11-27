@@ -4,6 +4,8 @@ from modules.study.study_tool import StudyTool
 
 
 class RevisionOfferManager(StudyTool):
+    """Propose un plan de révision quand un examen ou un devoir approche, et applique ta réponse."""
+
     def __init__(self, course_store, calendar_text, revision_planner):
         super().__init__(course_store=course_store)
         self.calendar_text = calendar_text
@@ -38,7 +40,7 @@ class RevisionOfferManager(StudyTool):
             "subject": subject,
             "needs_subject": subject is None,
             "question": (
-                f"Tu as {what}{where} le {self.calendar_text.format_date(event_date)} (« {event['title']} »). "
+                f"Tu as {what}{where} le {self.calendar_text.format_date(day=event_date)} (« {event['title']} »). "
                 "Veux-tu que je te prépare un plan de révision ?"
             ),
         }

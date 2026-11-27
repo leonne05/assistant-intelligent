@@ -5,6 +5,8 @@ from modules.study.study_tool import StudyTool
 
 
 class CourseMarks(StudyTool):
+    """Garde les passages que tu as marqués dans un cours et les met en gras dans le résumé."""
+
     def __init__(self, course_store):
         super().__init__(course_store=course_store)
         self.max_length = 500

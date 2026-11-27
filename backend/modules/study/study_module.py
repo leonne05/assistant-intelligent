@@ -45,17 +45,19 @@ class StudyModule:
         self.course_store = CourseStore(database_path=database_path)
         self.study_exporter = StudyExporter()
 
+        self.create_note_tools()
         self.create_course_tools()
         self.create_lesson_tools()
         self.create_revision_tools()
+        self.create_practice_tools()
 
 
     def read_context(self, file_name):
         return LlmClient.read_file(file_path=os.path.join(self.study_folder, file_name))
 
 
-    def create_course_tools(self):
-        """Outils qui travaillent sur un cours : notes, recherche, vocabulaire, transcription, résumé, PDF, quiz."""
+    def create_note_tools(self):
+        """Outils de base sur les notes : prise de notes, recherche, discussion, vocabulaire."""
 
         self.note_taker = CourseNoteTaker(
             llm_client=self.llm_client,
@@ -74,6 +76,11 @@ class StudyModule:
             llm_client=self.llm_client,
             vocabulary_context=self.read_context(file_name="context_vocabulary.txt"),
         )
+
+
+    def create_course_tools(self):
+        """Outils qui travaillent sur un cours : échéances, transcription, résumé, PDF, quiz."""
+
         self.event_detector = EventDetector(
             course_store=self.course_store,
             llm_client=self.llm_client,
@@ -126,7 +133,7 @@ class StudyModule:
 
 
     def create_revision_tools(self):
-        """Outils de révision : lacunes, répétition espacée, plans, explications, marqueurs, fiches, bibliothèque."""
+        """Outils de révision : lacunes, répétition espacée, plans de révision et propositions de révision."""
 
         self.gap_tracker = GapTracker(course_store=self.course_store)
         self.review_scheduler = ReviewScheduler(course_store=self.course_store)
@@ -137,17 +144,25 @@ class StudyModule:
             calendar_text=self.calendar_text,
             subject_manager=self.subject_manager,
             study_exporter=self.study_exporter,
+            digest_context=self.read_context(file_name="context_subject_digest.txt"),
         )
         self.revision_offers = RevisionOfferManager(
             course_store=self.course_store,
             calendar_text=self.calendar_text,
             revision_planner=self.revision_planner,
         )
+
+
+    def create_practice_tools(self):
+        """Outils pour s'entraîner : explications, passages marqués, fiches et bibliothèque."""
+
         self.explainer = Explainer(
             course_store=self.course_store,
             llm_client=self.llm_client,
             note_searcher=self.note_searcher,
             subject_manager=self.subject_manager,
+            explain_context=self.read_context(file_name="context_explain.txt"),
+            check_context=self.read_context(file_name="context_explain_check.txt"),
         )
         self.course_marks = CourseMarks(course_store=self.course_store)
         self.flashcards = FlashcardManager(
@@ -156,6 +171,7 @@ class StudyModule:
             quiz_maker=self.quiz_maker,
             subject_manager=self.subject_manager,
             study_exporter=self.study_exporter,
+            flashcards_context=self.read_context(file_name="context_flashcards.txt"),
         )
         self.study_library = StudyLibrary(
             course_store=self.course_store,

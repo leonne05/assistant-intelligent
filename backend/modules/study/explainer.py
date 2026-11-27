@@ -1,21 +1,16 @@
-import os
-
-from modules.module6_llm import LlmClient
 from modules.study.study_tool import StudyTool
 
 
 class Explainer(StudyTool):
-    def __init__(self, course_store, llm_client, note_searcher, subject_manager):
+    """Explique une notion à partir des notes de tes cours, puis vérifie ta réponse à une petite question."""
+
+    def __init__(self, course_store, llm_client, note_searcher, subject_manager, explain_context, check_context):
         super().__init__(course_store=course_store)
         self.llm_client = llm_client
         self.note_searcher = note_searcher
         self.subject_manager = subject_manager
-        self.explain_context = LlmClient.read_file(
-            file_path=os.path.join(os.path.dirname(__file__), "context_explain.txt")
-        )
-        self.check_context = LlmClient.read_file(
-            file_path=os.path.join(os.path.dirname(__file__), "context_explain_check.txt")
-        )
+        self.explain_context = explain_context
+        self.check_context = check_context
 
         self.levels = ["simple", "plus_simple", "approfondi"]
         self.max_topic_length = 200
@@ -56,7 +51,7 @@ class Explainer(StudyTool):
             course = self.courses[course_id]
 
             for note in self.note_searcher.get_course_notes(course_id=course_id, course=course):
-                stems = [word[:5] for word in self.note_searcher.get_words(note["content"])]
+                stems = [word[:5] for word in self.note_searcher.get_words(text=note["content"])]
                 matches = [stem for stem in stems if stem in keywords]
 
                 if not matches:

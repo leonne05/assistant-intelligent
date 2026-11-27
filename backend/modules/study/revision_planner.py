@@ -1,25 +1,23 @@
 import hashlib
 import math
-import os
 import re
 import uuid
 from datetime import date, datetime, timedelta
 
-from modules.module6_llm import LlmClient
 from modules.study.study_tool import StudyTool
 
 
 class RevisionPlanner(StudyTool):
-    def __init__(self, course_store, llm_client, gap_tracker, calendar_text, subject_manager, study_exporter):
+    """Prépare un plan de révision jour par jour jusqu'à l'examen d'une matière, et l'exporte."""
+
+    def __init__(self, course_store, llm_client, gap_tracker, calendar_text, subject_manager, study_exporter, digest_context):
         super().__init__(course_store=course_store)
         self.llm_client = llm_client
         self.gap_tracker = gap_tracker
         self.calendar_text = calendar_text
         self.subject_manager = subject_manager
         self.study_exporter = study_exporter
-        self.digest_context = LlmClient.read_file(
-            file_path=os.path.join(os.path.dirname(__file__), "context_subject_digest.txt")
-        )
+        self.digest_context = digest_context
 
         self.min_minutes = 15
         self.max_minutes = 240
@@ -347,7 +345,7 @@ class RevisionPlanner(StudyTool):
         lines = [
             f"# Plan de révision : {plan['subject']}",
             "",
-            f"Examen le {self.calendar_text.format_date(exam_date)}. "
+            f"Examen le {self.calendar_text.format_date(day=exam_date)}. "
             f"{len(plan['days'])} jours de travail, {plan['minutes_per_day']} minutes par jour. "
             f"Document généré par JARVIS (module Études) le {created}.",
             "",
@@ -371,7 +369,7 @@ class RevisionPlanner(StudyTool):
             day_date = date.fromisoformat(day["date"])
             day_number = (day_date - start_date).days + 1
 
-            lines += [f"### Jour {day_number}, {self.calendar_text.format_date(day_date)} : {day['title']}", ""]
+            lines += [f"### Jour {day_number}, {self.calendar_text.format_date(day=day_date)} : {day['title']}", ""]
             lines += [f"- **{session['minutes']} min** : {session['task']}" for session in day["sessions"]]
 
             if day["note"]:

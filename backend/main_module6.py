@@ -6,7 +6,8 @@ from modules.meetings.planning_routes import router as meetings_preparation_rout
 from modules.meetings.planning_routes import agenda_router
 from modules.meetings.follow_up_routes import router as follow_up_router
 from modules.meetings.appointment_routes import router as appointment_router
-from modules.listening_routes import meeting_live_router, lesson_live_router
+from modules.meetings.meeting_live_routes import meeting_live_router
+from modules.study.lesson_live_routes import lesson_live_router
 
 
 app = FastAPI(title="JARVIS - module 6 (test)")
