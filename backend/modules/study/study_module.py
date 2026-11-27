@@ -1,0 +1,166 @@
+import os
+
+from modules.calendar_text import CalendarText
+from modules.module6_llm import LlmClient
+from modules.study.audio_splitter import AudioSplitter
+from modules.study.course_note_taker import CourseNoteTaker
+from modules.study.course_store import CourseStore
+from modules.study.course_summarizer import CourseSummarizer
+from modules.study.course_transcriber import CourseTranscriber
+from modules.study.event_detector import EventDetector
+from modules.study.explainer import Explainer
+from modules.study.exporter import StudyExporter
+from modules.study.flashcards import FlashcardManager
+from modules.study.gap_tracker import GapTracker
+from modules.study.lessons import LessonProcessor
+from modules.study.library import StudyLibrary
+from modules.study.long_audio import LongAudioProcessor
+from modules.study.marks import CourseMarks
+from modules.study.note_searcher import NoteSearcher
+from modules.study.pdf_processor import PdfProcessor
+from modules.study.quiz_maker import QuizMaker
+from modules.study.review_scheduler import ReviewScheduler
+from modules.study.revision_offers import RevisionOfferManager
+from modules.study.revision_planner import RevisionPlanner
+from modules.study.study_chat import StudyChat
+from modules.study.subjects import SubjectManager
+from modules.study.vocabulary_manager import VocabularyManager
+
+
+class StudyModule:
+    """Crée une seule fois les outils du module Études et les relie entre eux.
+
+    Sa seule tâche est l'assemblage : chaque outil fait son propre travail,
+    et les routes appellent directement l'outil dont elles ont besoin.
+    """
+
+    def __init__(self, database_path=None):
+        self.study_folder = os.path.dirname(__file__)
+
+        if database_path is None:
+            database_path = os.path.abspath(os.path.join(self.study_folder, "..", "..", "data", "study.db"))
+
+        self.llm_client = LlmClient()
+        self.calendar_text = CalendarText()
+        self.course_store = CourseStore(database_path=database_path)
+        self.study_exporter = StudyExporter()
+
+        self.create_course_tools()
+        self.create_lesson_tools()
+        self.create_revision_tools()
+
+
+    def read_context(self, file_name):
+        return LlmClient.read_file(file_path=os.path.join(self.study_folder, file_name))
+
+
+    def create_course_tools(self):
+        """Outils qui travaillent sur un cours : notes, recherche, vocabulaire, transcription, résumé, PDF, quiz."""
+
+        self.note_taker = CourseNoteTaker(
+            llm_client=self.llm_client,
+            notes_context=self.read_context(file_name="context_chunk_summary.txt"),
+            max_notes_size=20000,
+        )
+        self.note_searcher = NoteSearcher(course_store=self.course_store)
+        self.study_chat = StudyChat(
+            course_store=self.course_store,
+            llm_client=self.llm_client,
+            note_searcher=self.note_searcher,
+            context=self.read_context(file_name="context_study.txt"),
+        )
+        self.vocabulary_manager = VocabularyManager(
+            course_store=self.course_store,
+            llm_client=self.llm_client,
+            vocabulary_context=self.read_context(file_name="context_vocabulary.txt"),
+        )
+        self.event_detector = EventDetector(
+            course_store=self.course_store,
+            llm_client=self.llm_client,
+            calendar_text=self.calendar_text,
+            events_context=self.read_context(file_name="context_events.txt"),
+        )
+        self.course_transcriber = CourseTranscriber(
+            course_store=self.course_store,
+            llm_client=self.llm_client,
+            note_taker=self.note_taker,
+            event_detector=self.event_detector,
+        )
+        self.course_summarizer = CourseSummarizer(
+            course_store=self.course_store,
+            llm_client=self.llm_client,
+            note_taker=self.note_taker,
+            course_summary_context=self.read_context(file_name="context_course_summary.txt"),
+        )
+        self.pdf_processor = PdfProcessor(
+            course_store=self.course_store,
+            llm_client=self.llm_client,
+            course_summarizer=self.course_summarizer,
+            pdf_summary_context=self.read_context(file_name="context_pdf_summary.txt"),
+            global_summary_context=self.read_context(file_name="context_global_summary.txt"),
+        )
+        self.quiz_maker = QuizMaker(
+            course_store=self.course_store,
+            llm_client=self.llm_client,
+            quiz_context=self.read_context(file_name="context_quiz.txt"),
+        )
+
+
+    def create_lesson_tools(self):
+        """Outils qui rangent et traitent les leçons : matières, long audio, leçon complète."""
+
+        self.subject_manager = SubjectManager(course_store=self.course_store, note_searcher=self.note_searcher)
+        self.long_audio_processor = LongAudioProcessor(
+            course_store=self.course_store,
+            llm_client=self.llm_client,
+            course_transcriber=self.course_transcriber,
+            splitter=AudioSplitter(),
+        )
+        self.lesson_processor = LessonProcessor(
+            course_store=self.course_store,
+            vocabulary_manager=self.vocabulary_manager,
+            course_summarizer=self.course_summarizer,
+            pdf_processor=self.pdf_processor,
+            long_audio_processor=self.long_audio_processor,
+        )
+
+
+    def create_revision_tools(self):
+        """Outils de révision : lacunes, répétition espacée, plans, explications, marqueurs, fiches, bibliothèque."""
+
+        self.gap_tracker = GapTracker(course_store=self.course_store)
+        self.review_scheduler = ReviewScheduler(course_store=self.course_store)
+        self.revision_planner = RevisionPlanner(
+            course_store=self.course_store,
+            llm_client=self.llm_client,
+            gap_tracker=self.gap_tracker,
+            calendar_text=self.calendar_text,
+            subject_manager=self.subject_manager,
+            study_exporter=self.study_exporter,
+        )
+        self.revision_offers = RevisionOfferManager(
+            course_store=self.course_store,
+            calendar_text=self.calendar_text,
+            revision_planner=self.revision_planner,
+        )
+        self.explainer = Explainer(
+            course_store=self.course_store,
+            llm_client=self.llm_client,
+            note_searcher=self.note_searcher,
+            subject_manager=self.subject_manager,
+        )
+        self.course_marks = CourseMarks(course_store=self.course_store)
+        self.flashcards = FlashcardManager(
+            course_store=self.course_store,
+            llm_client=self.llm_client,
+            quiz_maker=self.quiz_maker,
+            subject_manager=self.subject_manager,
+            study_exporter=self.study_exporter,
+        )
+        self.study_library = StudyLibrary(
+            course_store=self.course_store,
+            quiz_maker=self.quiz_maker,
+            subject_manager=self.subject_manager,
+            revision_planner=self.revision_planner,
+            study_exporter=self.study_exporter,
+        )

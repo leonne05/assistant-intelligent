@@ -1,9 +1,12 @@
 from datetime import date
 
+from modules.study.study_tool import StudyTool
 
-class RevisionOfferManager:
-    def __init__(self, study_service, revision_planner):
-        self.study_service = study_service
+
+class RevisionOfferManager(StudyTool):
+    def __init__(self, course_store, calendar_text, revision_planner):
+        super().__init__(course_store=course_store)
+        self.calendar_text = calendar_text
         self.revision_planner = revision_planner
         self.offered_types = ["examen", "devoir"]
 
@@ -35,7 +38,7 @@ class RevisionOfferManager:
             "subject": subject,
             "needs_subject": subject is None,
             "question": (
-                f"Tu as {what}{where} le {self.study_service.format_date(event_date)} (« {event['title']} »). "
+                f"Tu as {what}{where} le {self.calendar_text.format_date(event_date)} (« {event['title']} »). "
                 "Veux-tu que je te prépare un plan de révision ?"
             ),
         }
@@ -43,7 +46,7 @@ class RevisionOfferManager:
 
     def get_offer(self, course_id, event):
 
-        course = self.study_service.courses.get(course_id)
+        course = self.courses.get(course_id)
 
         if course is None or not self.is_offerable(event=event):
             return None
@@ -56,7 +59,7 @@ class RevisionOfferManager:
         offers = []
         seen = set()
 
-        for course_id, course in self.study_service.courses.items():
+        for course_id, course in self.courses.items():
             for event in course["events"]:
                 if not self.is_offerable(event=event):
                     continue
@@ -79,7 +82,7 @@ class RevisionOfferManager:
         if not subject:
             return
 
-        for course_id, course in self.study_service.courses.items():
+        for course_id, course in self.courses.items():
             if course.get("subject") != subject:
                 continue
 
@@ -92,12 +95,12 @@ class RevisionOfferManager:
                     changed = True
 
             if changed:
-                self.study_service.save_course(course_id=course_id)
+                self.save_course(course_id=course_id)
 
 
     def answer(self, course_id, event_id, accept, minutes_per_day):
 
-        course = self.study_service.courses.get(course_id)
+        course = self.courses.get(course_id)
 
         if course is None:
             return None
@@ -116,7 +119,7 @@ class RevisionOfferManager:
         if not accept:
             self.mark_same_exam(subject=course.get("subject"), event_date=event["date"], revision="declined", plan_id=None)
             event["revision"] = "declined"
-            self.study_service.save_course(course_id=course_id)
+            self.save_course(course_id=course_id)
 
             return {"revision": "declined", "plan": None}
 
@@ -135,6 +138,6 @@ class RevisionOfferManager:
         self.mark_same_exam(subject=course["subject"], event_date=event["date"], revision="accepted", plan_id=plan["plan_id"])
         event["revision"] = "accepted"
         event["plan_id"] = plan["plan_id"]
-        self.study_service.save_course(course_id=course_id)
+        self.save_course(course_id=course_id)
 
         return {"revision": "accepted", "plan": plan}

@@ -6,6 +6,10 @@ class StudyTool:
     """
 
     def __init__(self, course_store):
+
+        if type(self) is StudyTool:
+            raise TypeError("StudyTool est une classe mère : crée plutôt une de ses classes filles.")
+
         self.course_store = course_store
         self.memory = course_store.memory
 

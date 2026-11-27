@@ -1,10 +1,13 @@
 import re
 from datetime import datetime
 
+from modules.study.study_tool import StudyTool
 
-class StudyLibrary:
-    def __init__(self, study_service, subject_manager, revision_planner, study_exporter):
-        self.study_service = study_service
+
+class StudyLibrary(StudyTool):
+    def __init__(self, course_store, quiz_maker, subject_manager, revision_planner, study_exporter):
+        super().__init__(course_store=course_store)
+        self.quiz_maker = quiz_maker
         self.subject_manager = subject_manager
         self.revision_planner = revision_planner
         self.study_exporter = study_exporter
@@ -12,7 +15,7 @@ class StudyLibrary:
 
     def record_correction(self, quiz_id, correction):
 
-        quiz = self.study_service.memory.load_quiz(quiz_id=quiz_id)
+        quiz = self.memory.load_quiz(quiz_id=quiz_id)
 
         if quiz is None:
             return
@@ -20,13 +23,13 @@ class StudyLibrary:
         quiz["correction"] = correction
         quiz["corrected_at"] = datetime.now().isoformat(timespec="seconds")
 
-        self.study_service.memory.save_quiz(quiz_id=quiz_id, course_id=quiz["course_id"], quiz=quiz)
+        self.memory.save_quiz(quiz_id=quiz_id, course_id=quiz["course_id"], quiz=quiz)
 
 
     def describe_quiz(self, row):
 
         quiz = row["quiz"]
-        course = self.study_service.courses.get(row["course_id"])
+        course = self.courses.get(row["course_id"])
         correction = quiz.get("correction")
 
         return {
@@ -55,7 +58,7 @@ class StudyLibrary:
 
         quizzes = []
 
-        for row in self.study_service.memory.list_quizzes():
+        for row in self.memory.list_quizzes():
             description = self.describe_quiz(row=row)
 
             if course_id and row["course_id"] != course_id:
@@ -71,16 +74,16 @@ class StudyLibrary:
 
     def get_quiz(self, quiz_id):
 
-        quiz = self.study_service.memory.load_quiz(quiz_id=quiz_id)
+        quiz = self.memory.load_quiz(quiz_id=quiz_id)
 
         if quiz is None:
             return None
 
-        row = next((row for row in self.study_service.memory.list_quizzes() if row["quiz_id"] == quiz_id), None)
+        row = next((row for row in self.memory.list_quizzes() if row["quiz_id"] == quiz_id), None)
         description = self.describe_quiz(row=row)
 
         if not quiz.get("corrected"):
-            return {**description, **self.study_service.get_public_quiz(quiz=quiz)}
+            return {**description, **self.quiz_maker.get_public_quiz(quiz=quiz)}
 
         correction = quiz.get("correction")
 
@@ -91,7 +94,7 @@ class StudyLibrary:
 
 
     def delete_quiz(self, quiz_id):
-        return self.study_service.memory.delete_quiz(quiz_id=quiz_id)
+        return self.memory.delete_quiz(quiz_id=quiz_id)
 
 
     def build_quiz_markdown(self, quiz_id, quiz, row):
@@ -142,7 +145,7 @@ class StudyLibrary:
 
     def export_quiz(self, quiz_id, file_format):
 
-        row = next((row for row in self.study_service.memory.list_quizzes() if row["quiz_id"] == quiz_id), None)
+        row = next((row for row in self.memory.list_quizzes() if row["quiz_id"] == quiz_id), None)
 
         if row is None:
             return None
@@ -175,7 +178,7 @@ class StudyLibrary:
 
         subjects = []
 
-        for subject_name in self.study_service.memory.list_subjects():
+        for subject_name in self.memory.list_subjects():
             if subject and self.subject_manager.find_subject(name=subject) != subject_name:
                 continue
 

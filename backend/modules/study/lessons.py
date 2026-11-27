@@ -1,6 +1,12 @@
-class LessonProcessor:
-    def __init__(self, study_service, long_audio_processor):
-        self.study_service = study_service
+from modules.study.study_tool import StudyTool
+
+
+class LessonProcessor(StudyTool):
+    def __init__(self, course_store, vocabulary_manager, course_summarizer, pdf_processor, long_audio_processor):
+        super().__init__(course_store=course_store)
+        self.vocabulary_manager = vocabulary_manager
+        self.course_summarizer = course_summarizer
+        self.pdf_processor = pdf_processor
         self.long_audio_processor = long_audio_processor
         self.jobs = {}
 
@@ -64,16 +70,16 @@ class LessonProcessor:
     def process(self, course_id, audios, pdf_groups):
 
         job = self.jobs[course_id]
-        course = self.study_service.courses[course_id]
+        course = self.courses[course_id]
         had_vocabulary = bool(course.get("vocabulary"))
         live_chunks = 0 if audios else course["chunk_count"]
 
         try:
             if not course.get("vocabulary") and pdf_groups:
                 job["step"] = "recherche du vocabulaire du cours"
-                self.study_service.set_vocabulary(
+                self.vocabulary_manager.set_vocabulary(
                     course_id=course_id,
-                    terms=self.study_service.extract_vocabulary(text=pdf_groups[0]),
+                    terms=self.vocabulary_manager.extract_vocabulary(text=pdf_groups[0]),
                 )
 
             first_notes_without_vocabulary = 0
@@ -86,16 +92,16 @@ class LessonProcessor:
                 if index == 0 and not course.get("vocabulary"):
                     job["step"] = "recherche du vocabulaire du cours"
                     first_notes_without_vocabulary = course["chunk_count"]
-                    self.study_service.set_vocabulary(
+                    self.vocabulary_manager.set_vocabulary(
                         course_id=course_id,
-                        terms=self.study_service.extract_vocabulary(text=course["transcript"]),
+                        terms=self.vocabulary_manager.extract_vocabulary(text=course["transcript"]),
                     )
 
             if live_chunks and not course.get("vocabulary"):
                 job["step"] = "recherche du vocabulaire du cours"
-                self.study_service.set_vocabulary(
+                self.vocabulary_manager.set_vocabulary(
                     course_id=course_id,
-                    terms=self.study_service.extract_vocabulary(text=course["transcript"]),
+                    terms=self.vocabulary_manager.extract_vocabulary(text=course["transcript"]),
                 )
 
             if live_chunks and not had_vocabulary and course.get("vocabulary"):
@@ -107,13 +113,13 @@ class LessonProcessor:
                         course["chunk_summaries"][chunk_index] = None
 
                 job["step"] = "notes et résumé du cours"
-                self.study_service.summarize_course(course_id=course_id, paced=True, progress=self.update_progress(job=job))
+                self.course_summarizer.summarize_course(course_id=course_id, paced=True, progress=self.update_progress(job=job))
 
             if pdf_groups:
                 job["step"] = "lecture du PDF et résumé global"
-                self.study_service.process_pdf(course_id=course_id, pdf_groups=pdf_groups)
+                self.pdf_processor.process_pdf(course_id=course_id, pdf_groups=pdf_groups)
 
-                pdf = self.study_service.get_pdf_status(course_id=course_id)
+                pdf = self.pdf_processor.get_pdf_status(course_id=course_id)
 
                 if pdf["status"] == "error":
                     raise RuntimeError("PDF : " + str(pdf["error"]))
@@ -141,8 +147,8 @@ class LessonProcessor:
         if job is None:
             return None
 
-        pdf = self.study_service.get_pdf_status(course_id=course_id)
-        course = self.study_service.courses.get(course_id)
+        pdf = self.pdf_processor.get_pdf_status(course_id=course_id)
+        course = self.courses.get(course_id)
 
         return {
             "course_id": course_id,

@@ -6,11 +6,15 @@ import uuid
 from datetime import date, datetime, timedelta
 
 from modules.module6_llm import LlmClient
+from modules.study.study_tool import StudyTool
 
 
-class RevisionPlanner:
-    def __init__(self, study_service, subject_manager, study_exporter):
-        self.study_service = study_service
+class RevisionPlanner(StudyTool):
+    def __init__(self, course_store, llm_client, gap_tracker, calendar_text, subject_manager, study_exporter):
+        super().__init__(course_store=course_store)
+        self.llm_client = llm_client
+        self.gap_tracker = gap_tracker
+        self.calendar_text = calendar_text
         self.subject_manager = subject_manager
         self.study_exporter = study_exporter
         self.digest_context = LlmClient.read_file(
@@ -24,11 +28,11 @@ class RevisionPlanner:
         self.quiz_minutes = 15
         self.max_weak_topics = 6
 
-        for plan in self.study_service.memory.list_plans():
+        for plan in self.memory.list_plans():
             if plan["status"] == "processing":
                 plan["status"] = "error"
                 plan["error"] = "Traitement interrompu par un redémarrage du serveur : relance le plan."
-                self.study_service.memory.save_plan(plan_id=plan["plan_id"], subject=plan["subject"], plan=plan)
+                self.memory.save_plan(plan_id=plan["plan_id"], subject=plan["subject"], plan=plan)
 
 
     def parse_date(self, text, label):
@@ -91,7 +95,7 @@ class RevisionPlanner:
             "days": [],
         }
 
-        self.study_service.memory.save_plan(plan_id=plan["plan_id"], subject=subject_name, plan=plan)
+        self.memory.save_plan(plan_id=plan["plan_id"], subject=subject_name, plan=plan)
 
         return plan
 
@@ -104,27 +108,27 @@ class RevisionPlanner:
         if digest and digest["fingerprint"] == fingerprint:
             return digest["text"]
 
-        text = self.study_service.llm_client.ask_paced(
+        text = self.llm_client.ask_paced(
             context=self.digest_context,
             text_interaction=material,
         ).strip()
 
         course["digest"] = {"fingerprint": fingerprint, "text": text}
-        self.study_service.save_course(course_id=course_id)
+        self.save_course(course_id=course_id)
 
         return text
 
 
     def get_weak_topics(self, course_id):
 
-        gaps = self.study_service.get_gaps(course_id=course_id)
+        gaps = self.gap_tracker.get_gaps(course_id=course_id)
 
         return [gap["topic"] for gap in gaps if gap["level"] == "a_retravailler"]
 
 
     def process(self, plan_id):
 
-        plan = self.study_service.memory.load_plan(plan_id=plan_id)
+        plan = self.memory.load_plan(plan_id=plan_id)
 
         if plan is None:
             return
@@ -165,7 +169,7 @@ class RevisionPlanner:
             plan["status"] = "error"
             plan["error"] = str(error)
 
-        self.study_service.memory.save_plan(plan_id=plan_id, subject=plan["subject"], plan=plan)
+        self.memory.save_plan(plan_id=plan_id, subject=plan["subject"], plan=plan)
 
 
     def lesson_label(self, entries):
@@ -343,7 +347,7 @@ class RevisionPlanner:
         lines = [
             f"# Plan de révision : {plan['subject']}",
             "",
-            f"Examen le {self.study_service.format_date(exam_date)}. "
+            f"Examen le {self.calendar_text.format_date(exam_date)}. "
             f"{len(plan['days'])} jours de travail, {plan['minutes_per_day']} minutes par jour. "
             f"Document généré par JARVIS (module Études) le {created}.",
             "",
@@ -367,7 +371,7 @@ class RevisionPlanner:
             day_date = date.fromisoformat(day["date"])
             day_number = (day_date - start_date).days + 1
 
-            lines += [f"### Jour {day_number}, {self.study_service.format_date(day_date)} : {day['title']}", ""]
+            lines += [f"### Jour {day_number}, {self.calendar_text.format_date(day_date)} : {day['title']}", ""]
             lines += [f"- **{session['minutes']} min** : {session['task']}" for session in day["sessions"]]
 
             if day["note"]:
@@ -380,7 +384,7 @@ class RevisionPlanner:
 
     def get_plan(self, plan_id):
 
-        plan = self.study_service.memory.load_plan(plan_id=plan_id)
+        plan = self.memory.load_plan(plan_id=plan_id)
 
         if plan is None:
             return None
@@ -411,17 +415,17 @@ class RevisionPlanner:
                 "day_count": len(plan["days"]),
                 "created_at": plan["created_at"],
             }
-            for plan in self.study_service.memory.list_plans(subject=subject_name)
+            for plan in self.memory.list_plans(subject=subject_name)
         ]
 
 
     def delete_plan(self, plan_id):
-        return self.study_service.memory.delete_plan(plan_id=plan_id)
+        return self.memory.delete_plan(plan_id=plan_id)
 
 
     def export(self, plan_id, file_format):
 
-        plan = self.study_service.memory.load_plan(plan_id=plan_id)
+        plan = self.memory.load_plan(plan_id=plan_id)
 
         if plan is None:
             return None

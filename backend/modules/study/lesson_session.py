@@ -4,9 +4,10 @@ from modules.listening_session import ListeningSession
 class LessonSession(ListeningSession):
     """Séance d'écoute d'un cours : JARVIS écoute en direct, puis résume le cours (avec le PDF s'il y en a un)."""
 
-    def __init__(self, study_service, subject_manager, lesson_processor):
+    def __init__(self, course_store, course_transcriber, subject_manager, lesson_processor):
         super().__init__()
-        self.study_service = study_service
+        self.course_store = course_store
+        self.course_transcriber = course_transcriber
         self.subject_manager = subject_manager
         self.lesson_processor = lesson_processor
 
@@ -24,12 +25,12 @@ class LessonSession(ListeningSession):
 
 
     def target_exists(self, target_id):
-        return target_id in self.study_service.courses
+        return target_id in self.course_store.courses
 
 
     def build_question(self, target_id):
 
-        course = self.study_service.courses[target_id]
+        course = self.course_store.courses[target_id]
 
         return self.write_question(subject=course.get("subject", target_id), lesson_number=course.get("lesson_number"))
 
@@ -42,7 +43,7 @@ class LessonSession(ListeningSession):
         try:
             status = self.propose(target_id=lesson["course_id"])
         except ValueError:
-            self.study_service.delete_course(course_id=lesson["course_id"])
+            self.course_store.delete_course(course_id=lesson["course_id"])
             raise
 
         return {**lesson, **status}
@@ -53,7 +54,7 @@ class LessonSession(ListeningSession):
         status = super().answer(target_id=target_id, accepted=accepted)
 
         if not accepted:
-            self.study_service.delete_course(course_id=target_id)
+            self.course_store.delete_course(course_id=target_id)
 
         return status
 
@@ -64,9 +65,9 @@ class LessonSession(ListeningSession):
 
     def receive_audio(self, target_id, audio_file_name, audio_bytes):
 
-        course = self.study_service.courses[target_id]
+        course = self.course_store.courses[target_id]
 
-        self.study_service.transcribe_chunk(
+        self.course_transcriber.transcribe_chunk(
             course_id=target_id,
             chunk_index=course["chunk_count"] + 1,
             audio_file_name=audio_file_name,

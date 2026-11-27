@@ -6,11 +6,14 @@ import re
 from datetime import date, datetime
 
 from modules.module6_llm import LlmClient
+from modules.study.study_tool import StudyTool
 
 
-class FlashcardManager:
-    def __init__(self, study_service, subject_manager, study_exporter):
-        self.study_service = study_service
+class FlashcardManager(StudyTool):
+    def __init__(self, course_store, llm_client, quiz_maker, subject_manager, study_exporter):
+        super().__init__(course_store=course_store)
+        self.llm_client = llm_client
+        self.quiz_maker = quiz_maker
         self.subject_manager = subject_manager
         self.study_exporter = study_exporter
         self.flashcards_context = LlmClient.read_file(
@@ -73,16 +76,16 @@ class FlashcardManager:
 
     def generate(self, course_id, card_count=10):
 
-        if course_id not in self.study_service.courses:
+        if course_id not in self.courses:
             return None
 
-        course = self.study_service.courses[course_id]
-        material = self.study_service.get_quiz_material(course=course)
+        course = self.courses[course_id]
+        material = self.quiz_maker.get_quiz_material(course=course)
 
-        if len(material.strip()) < self.study_service.min_quiz_chars:
+        if len(material.strip()) < self.quiz_maker.min_quiz_chars:
             raise ValueError("Ce cours n'a pas encore assez de contenu pour faire des fiches.")
 
-        answer = self.study_service.llm_client.ask_paced(
+        answer = self.llm_client.ask_paced(
             context=self.flashcards_context,
             text_interaction=f"Nombre de fiches demandé : {card_count}\n\nContenu du cours :\n{material}",
         )
@@ -99,46 +102,46 @@ class FlashcardManager:
             card["created_at"] = created_at
 
         course["flashcards"] = cards
-        self.study_service.save_course(course_id=course_id)
+        self.save_course(course_id=course_id)
 
         return {"course_id": course_id, "card_count": len(cards), "cards": cards}
 
 
     def get_deck(self, course_id):
 
-        if course_id not in self.study_service.courses:
+        if course_id not in self.courses:
             return None
 
-        cards = self.study_service.courses[course_id].get("flashcards", [])
+        cards = self.courses[course_id].get("flashcards", [])
 
         return {"course_id": course_id, "card_count": len(cards), "cards": cards}
 
 
     def delete_card(self, course_id, card_id):
 
-        if course_id not in self.study_service.courses:
+        if course_id not in self.courses:
             return None
 
-        cards = self.study_service.courses[course_id].get("flashcards", [])
+        cards = self.courses[course_id].get("flashcards", [])
         remaining = [card for card in cards if card["card_id"] != card_id]
 
         if len(remaining) == len(cards):
             return False
 
-        self.study_service.courses[course_id]["flashcards"] = remaining
-        self.study_service.save_course(course_id=course_id)
+        self.courses[course_id]["flashcards"] = remaining
+        self.save_course(course_id=course_id)
 
         return True
 
 
     def delete_deck(self, course_id):
 
-        if course_id not in self.study_service.courses:
+        if course_id not in self.courses:
             return None
 
-        count = len(self.study_service.courses[course_id].get("flashcards", []))
-        self.study_service.courses[course_id]["flashcards"] = []
-        self.study_service.save_course(course_id=course_id)
+        count = len(self.courses[course_id].get("flashcards", []))
+        self.courses[course_id]["flashcards"] = []
+        self.save_course(course_id=course_id)
 
         return count
 

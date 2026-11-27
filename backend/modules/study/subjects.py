@@ -1,9 +1,12 @@
 import re
 
+from modules.study.study_tool import StudyTool
 
-class SubjectManager:
-    def __init__(self, study_service):
-        self.study_service = study_service
+
+class SubjectManager(StudyTool):
+    def __init__(self, course_store, note_searcher):
+        super().__init__(course_store=course_store)
+        self.note_searcher = note_searcher
         self.max_name_length = 60
 
 
@@ -21,14 +24,14 @@ class SubjectManager:
 
 
     def get_key(self, name):
-        return self.study_service.normalize_text(text=name).strip()
+        return self.note_searcher.normalize_text(text=name).strip()
 
 
     def find_subject(self, name):
 
         key = self.get_key(name=self.clean_name(name=name))
 
-        for subject_name in self.study_service.memory.list_subjects():
+        for subject_name in self.memory.list_subjects():
             if self.get_key(name=subject_name) == key:
                 return subject_name
 
@@ -41,7 +44,7 @@ class SubjectManager:
             raise ValueError("Cette matière existe déjà.")
 
         clean_name = self.clean_name(name=name)
-        self.study_service.memory.add_subject(name=clean_name)
+        self.memory.add_subject(name=clean_name)
 
         return {"name": clean_name}
 
@@ -54,7 +57,7 @@ class SubjectManager:
             return existing_name
 
         clean_name = self.clean_name(name=name)
-        self.study_service.memory.add_subject(name=clean_name)
+        self.memory.add_subject(name=clean_name)
 
         return clean_name
 
@@ -63,7 +66,7 @@ class SubjectManager:
 
         lessons = [
             (course.get("lesson_number") or 0, course_id, course)
-            for course_id, course in self.study_service.courses.items()
+            for course_id, course in self.courses.items()
             if course.get("subject") == subject_name
         ]
         lessons.sort(key=lambda lesson: (lesson[0], lesson[1]))
@@ -90,7 +93,7 @@ class SubjectManager:
 
         subjects = []
 
-        for subject_name in self.study_service.memory.list_subjects():
+        for subject_name in self.memory.list_subjects():
             lessons = self.get_lessons(subject_name=subject_name)
 
             subjects.append({
@@ -104,7 +107,7 @@ class SubjectManager:
 
         unassigned_courses = [
             course_id
-            for course_id, course in self.study_service.courses.items()
+            for course_id, course in self.courses.items()
             if not course.get("subject")
         ]
 
@@ -127,10 +130,10 @@ class SubjectManager:
             )
 
         for number, course_id, course in lessons:
-            self.study_service.delete_course(course_id=course_id)
+            self.course_store.delete_course(course_id=course_id)
 
-        self.study_service.memory.delete_plans(subject=subject_name)
-        self.study_service.memory.delete_subject(name=subject_name)
+        self.memory.delete_plans(subject=subject_name)
+        self.memory.delete_subject(name=subject_name)
 
         return {"name": subject_name, "deleted": True, "deleted_lessons": len(lessons)}
 
@@ -170,20 +173,20 @@ class SubjectManager:
 
         course_id = self.build_course_id(subject_name=subject_name, lesson_number=lesson_number)
 
-        if course_id in self.study_service.courses:
+        if course_id in self.courses:
             raise ValueError(f"Un cours nommé {course_id} existe déjà.")
 
-        course = self.study_service.get_or_create_course(course_id=course_id)
+        course = self.course_store.get_or_create_course(course_id=course_id)
         course["subject"] = subject_name
         course["lesson_number"] = lesson_number
-        self.study_service.save_course(course_id=course_id)
+        self.save_course(course_id=course_id)
 
         return {"course_id": course_id, "subject": subject_name, "lesson_number": lesson_number}
 
 
     def assign_course(self, course_id, subject, lesson_number=None):
 
-        course = self.study_service.courses.get(course_id)
+        course = self.courses.get(course_id)
 
         if course is None:
             return None
@@ -197,6 +200,6 @@ class SubjectManager:
 
         course["subject"] = subject_name
         course["lesson_number"] = lesson_number
-        self.study_service.save_course(course_id=course_id)
+        self.save_course(course_id=course_id)
 
         return {"course_id": course_id, "subject": subject_name, "lesson_number": lesson_number}

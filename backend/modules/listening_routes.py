@@ -7,7 +7,7 @@ from modules.meetings.planning_routes import simulated_agenda
 from modules.meetings.routes import meeting_audio_processor, meetings_service
 from modules.study.lesson_schedule import LessonScheduleWatcher
 from modules.study.lesson_session import LessonSession
-from modules.study.routes import lesson_processor, study_service, subject_manager
+from modules.study.routes import study_module
 
 
 meeting_live_router = APIRouter(prefix="/live/meetings", tags=["live-meetings"])
@@ -15,9 +15,10 @@ lesson_live_router = APIRouter(prefix="/live/lessons", tags=["live-lessons"])
 
 meeting_session = MeetingSession(meetings_service=meetings_service, audio_processor=meeting_audio_processor)
 lesson_session = LessonSession(
-    study_service=study_service,
-    subject_manager=subject_manager,
-    lesson_processor=lesson_processor,
+    course_store=study_module.course_store,
+    course_transcriber=study_module.course_transcriber,
+    subject_manager=study_module.subject_manager,
+    lesson_processor=study_module.lesson_processor,
 )
 lesson_schedule_watcher = LessonScheduleWatcher(agenda_source=simulated_agenda)
 
@@ -163,7 +164,7 @@ def finish_lesson_session(
 
     if pdf_file is not None and pdf_file.filename:
         try:
-            pdf_groups = study_service.prepare_pdf(
+            pdf_groups = study_module.pdf_processor.prepare_pdf(
                 course_id=course_id,
                 pdf_file_name=pdf_file.filename,
                 pdf_bytes=pdf_file.file.read(),

@@ -1,11 +1,14 @@
 import os
 
 from modules.module6_llm import LlmClient
+from modules.study.study_tool import StudyTool
 
 
-class Explainer:
-    def __init__(self, study_service, subject_manager):
-        self.study_service = study_service
+class Explainer(StudyTool):
+    def __init__(self, course_store, llm_client, note_searcher, subject_manager):
+        super().__init__(course_store=course_store)
+        self.llm_client = llm_client
+        self.note_searcher = note_searcher
         self.subject_manager = subject_manager
         self.explain_context = LlmClient.read_file(
             file_path=os.path.join(os.path.dirname(__file__), "context_explain.txt")
@@ -24,7 +27,7 @@ class Explainer:
     def get_course_ids(self, course_id=None, subject=None):
 
         if course_id:
-            if course_id not in self.study_service.courses:
+            if course_id not in self.courses:
                 raise ValueError("Cours introuvable.")
 
             return [course_id]
@@ -37,12 +40,12 @@ class Explainer:
 
             return [course_id for number, course_id, course in self.subject_manager.get_lessons(subject_name=subject_name)]
 
-        return list(self.study_service.courses.keys())
+        return list(self.courses.keys())
 
 
     def find_extracts(self, topic, course_ids):
 
-        keywords = self.study_service.get_keywords(question=topic)
+        keywords = self.note_searcher.get_keywords(question=topic)
 
         if not keywords:
             return []
@@ -50,10 +53,10 @@ class Explainer:
         scored_extracts = []
 
         for course_id in course_ids:
-            course = self.study_service.courses[course_id]
+            course = self.courses[course_id]
 
-            for note in self.study_service.get_course_notes(course_id=course_id, course=course):
-                stems = [word[:5] for word in self.study_service.get_words(note["content"])]
+            for note in self.note_searcher.get_course_notes(course_id=course_id, course=course):
+                stems = [word[:5] for word in self.note_searcher.get_words(note["content"])]
                 matches = [stem for stem in stems if stem in keywords]
 
                 if not matches:
@@ -92,7 +95,7 @@ class Explainer:
         text_interaction = (
             f"Niveau demandé : {level}\n"
             f"Notion à expliquer : {topic}\n\n"
-            + self.study_service.format_notes(notes=extracts)
+            + self.note_searcher.format_notes(notes=extracts)
         )
 
         answer = self.llm_answer(context=self.explain_context, text_interaction=text_interaction)
@@ -112,7 +115,7 @@ class Explainer:
 
 
     def llm_answer(self, context, text_interaction):
-        return self.study_service.llm_client.ask(context=context, text_interaction=text_interaction)
+        return self.llm_client.ask(context=context, text_interaction=text_interaction)
 
 
     def check(self, topic, question, answer, course_id=None, subject=None):
@@ -132,7 +135,7 @@ class Explainer:
         text_interaction = (
             f"Notion : {topic}\n"
             f"Question posée : {question}\n\n"
-            + self.study_service.format_notes(notes=extracts)
+            + self.note_searcher.format_notes(notes=extracts)
             + f"\n\n## Réponse de l'étudiant\n\n{answer or '(aucune réponse)'}"
         )
 
@@ -147,7 +150,7 @@ class Explainer:
         recorded_course_id = course_id or (extracts[0]["course_id"] if extracts else None)
 
         if recorded_course_id:
-            self.study_service.memory.save_attempts(
+            self.memory.save_attempts(
                 quiz_id="explique-moi",
                 course_id=recorded_course_id,
                 results=[(topic.lower()[:60], verdict == "juste")],
