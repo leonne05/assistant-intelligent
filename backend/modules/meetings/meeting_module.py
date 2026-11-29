@@ -7,6 +7,7 @@ from modules.speech import SpokenTextBuilder
 from modules.study.audio_splitter import AudioSplitter
 from modules.study.exporter import StudyExporter
 from modules.meetings.action_tracker import ActionTracker
+from modules.meetings.action_editor import ActionEditor
 from modules.meetings.agenda_editor import AgendaEditor
 from modules.meetings.appointment_detector import AppointmentDetector
 from modules.meetings.appointment_manager import AppointmentManager
@@ -24,7 +25,10 @@ from modules.meetings.message_sender import SimulatedMessageSender
 from modules.meetings.preparation_builder import PreparationBuilder
 from modules.meetings.reminder_builder import ReminderBuilder
 from modules.meetings.report_details_reader import ReportDetailsReader
-from modules.meetings.report_manager import ReportManager
+from modules.meetings.report_editor import ReportEditor
+from modules.meetings.report_exporter import ReportExporter
+from modules.meetings.report_sender import ReportSender
+from modules.meetings.report_validator import ReportValidator
 from modules.meetings.report_writer import ReportWriter
 
 
@@ -50,6 +54,7 @@ class MeetingModule:
 
         self.create_meeting_tools()
         self.create_report_tools()
+        self.create_report_follow_up_tools()
         self.create_audio_tools()
         self.create_planning_tools()
         self.create_follow_up_tools()
@@ -79,7 +84,7 @@ class MeetingModule:
 
 
     def create_report_tools(self):
-        """Outils du compte rendu : rédaction, lecture des actions, puis modifications et envoi."""
+        """Outils qui écrivent le compte rendu : rédaction, lecture des actions, corrections."""
 
         self.details_reader = ReportDetailsReader()
         self.report_writer = ReportWriter(
@@ -92,15 +97,26 @@ class MeetingModule:
             actions_context=self.read_context(file_name="context_meeting_actions.txt"),
             condense_context=self.read_context(file_name="context_meeting_condense.txt"),
         )
-        self.report_manager = ReportManager(
+        self.report_editor = ReportEditor(
             meeting_store=self.meeting_store,
             llm_client=self.llm_client,
             details_reader=self.details_reader,
             report_writer=self.report_writer,
-            exporter=StudyExporter(),
-            sender=self.message_sender,
             correct_context=self.read_context(file_name="context_meeting_correct.txt"),
         )
+
+
+    def create_report_follow_up_tools(self):
+        """Outils pour la suite du compte rendu : actions, validation, envoi et export."""
+
+        self.action_editor = ActionEditor(meeting_store=self.meeting_store, details_reader=self.details_reader)
+        self.report_validator = ReportValidator(meeting_store=self.meeting_store)
+        self.report_sender = ReportSender(
+            meeting_store=self.meeting_store,
+            report_validator=self.report_validator,
+            sender=self.message_sender,
+        )
+        self.report_exporter = ReportExporter(meeting_store=self.meeting_store, exporter=StudyExporter())
 
 
     def create_audio_tools(self):

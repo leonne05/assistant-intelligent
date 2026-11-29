@@ -54,6 +54,24 @@ class AppointmentManager(MeetingTool):
         return start, start + timedelta(minutes=duration_minutes)
 
 
+    def add_to_agenda(self, appointment, start, end, duration_minutes):
+        """Ajoute le rendez-vous à l'agenda (avec le nom de la personne dans le titre) et note qu'il y est."""
+
+        title = appointment["title"]
+
+        if appointment["with"] and appointment["with"].lower() not in title.lower():
+            title = f"{title} (avec {appointment['with']})"
+
+        event = self.agenda_source.add_event(
+            title=title, start=start.isoformat(timespec="minutes"), end=end.isoformat(timespec="minutes")
+        )
+
+        appointment["status"] = "in_agenda"
+        appointment["time"] = start.strftime("%H:%M")
+        appointment["duration_minutes"] = duration_minutes
+        appointment["agenda_event_id"] = event["event_id"]
+
+
     def accept(self, meeting_id, appointment_id, time=None, duration_minutes=None, ignore_conflicts=False):
 
         meeting = self.get_meeting(meeting_id=meeting_id)
@@ -80,19 +98,7 @@ class AppointmentManager(MeetingTool):
             )
             return {"added": False, "appointment": appointment, "conflicts": conflicts, "free_slot": free_slot}
 
-        title = appointment["title"]
-
-        if appointment["with"] and appointment["with"].lower() not in title.lower():
-            title = f"{title} (avec {appointment['with']})"
-
-        event = self.agenda_source.add_event(
-            title=title, start=start.isoformat(timespec="minutes"), end=end.isoformat(timespec="minutes")
-        )
-
-        appointment["status"] = "in_agenda"
-        appointment["time"] = start.strftime("%H:%M")
-        appointment["duration_minutes"] = duration_minutes
-        appointment["agenda_event_id"] = event["event_id"]
+        self.add_to_agenda(appointment=appointment, start=start, end=end, duration_minutes=duration_minutes)
         self.save_meeting(meeting_id=meeting_id)
 
         return {"added": True, "appointment": appointment, "conflicts": conflicts, "free_slot": None}

@@ -30,7 +30,7 @@ def get_reminders_spoken_text(who: Optional[str] = None, days_ahead: int = Query
 def mark_action_done(meeting_id: str, action_id: str):
 
     try:
-        action = meeting_module.report_manager.update_action(meeting_id=meeting_id, action_id=action_id, status="done")
+        action = meeting_module.action_editor.update_action(meeting_id=meeting_id, action_id=action_id, status="done")
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 

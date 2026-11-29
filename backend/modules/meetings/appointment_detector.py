@@ -42,37 +42,40 @@ class AppointmentDetector(MeetingTool):
         except ValueError:
             return []
 
-        appointments = []
+        appointments = [self.clean_appointment(raw=raw) for raw in raw_appointments]
 
-        for raw in raw_appointments:
-            if not isinstance(raw, dict):
-                continue
+        return [appointment for appointment in appointments if appointment is not None]
 
-            try:
-                appointment_date = datetime.strptime(str(raw.get("date")), "%Y-%m-%d").date()
-            except ValueError:
-                continue
 
-            if appointment_date < date.today():
-                continue
+    def clean_appointment(self, raw):
+        """Garde un rendez-vous seulement s'il a une vraie date à venir ; nettoie l'heure et la personne."""
 
-            appointment_time = raw.get("time")
+        if not isinstance(raw, dict):
+            return None
 
-            if not isinstance(appointment_time, str) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", appointment_time):
-                appointment_time = None
+        try:
+            appointment_date = datetime.strptime(str(raw.get("date")), "%Y-%m-%d").date()
+        except ValueError:
+            return None
 
-            person = raw.get("with")
-            person = " ".join(person.split())[:60] if isinstance(person, str) and person.strip() else None
+        if appointment_date < date.today():
+            return None
 
-            appointments.append({
-                "title": str(raw.get("title") or "Rendez-vous")[:120],
-                "date": appointment_date.isoformat(),
-                "time": appointment_time,
-                "with": person,
-                "source_sentence": str(raw.get("source_sentence") or "")[:300],
-            })
+        appointment_time = raw.get("time")
 
-        return appointments
+        if not isinstance(appointment_time, str) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", appointment_time):
+            appointment_time = None
+
+        person = raw.get("with")
+        person = " ".join(person.split())[:60] if isinstance(person, str) and person.strip() else None
+
+        return {
+            "title": str(raw.get("title") or "Rendez-vous")[:120],
+            "date": appointment_date.isoformat(),
+            "time": appointment_time,
+            "with": person,
+            "source_sentence": str(raw.get("source_sentence") or "")[:300],
+        }
 
 
     def make_key(self, appointment):

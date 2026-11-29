@@ -23,7 +23,7 @@ def send_report(meeting_id: str, request: ReportSend):
         raise HTTPException(status_code=403, detail="Envoi annulé : il faut confirmer l'envoi (confirm à true).")
 
     try:
-        result = meeting_module.report_manager.send(meeting_id=meeting_id, recipients=request.recipients)
+        result = meeting_module.report_sender.send(meeting_id=meeting_id, recipients=request.recipients)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
@@ -35,7 +35,7 @@ def send_report(meeting_id: str, request: ReportSend):
 
 @router.get("/{meeting_id}/outbox")
 def get_outbox(meeting_id: str):
-    outbox = meeting_module.report_manager.get_outbox(meeting_id=meeting_id)
+    outbox = meeting_module.report_sender.get_outbox(meeting_id=meeting_id)
 
     if outbox is None:
         raise HTTPException(status_code=404, detail="Réunion introuvable.")
@@ -47,7 +47,7 @@ def get_outbox(meeting_id: str):
 def export_report(meeting_id: str, file_format: str = Query("pdf", alias="format")):
 
     try:
-        exported = meeting_module.report_manager.export(meeting_id=meeting_id, file_format=file_format or "pdf")
+        exported = meeting_module.report_exporter.export(meeting_id=meeting_id, file_format=file_format or "pdf")
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
@@ -68,7 +68,7 @@ def approve_and_send_report(meeting_id: str, request: ReportSend):
         raise HTTPException(status_code=403, detail="Envoi annulé : il faut confirmer l'envoi (confirm à true).")
 
     try:
-        result = meeting_module.report_manager.approve_and_send(meeting_id=meeting_id, recipients=request.recipients)
+        result = meeting_module.report_sender.approve_and_send(meeting_id=meeting_id, recipients=request.recipients)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
@@ -82,7 +82,7 @@ def approve_and_send_report(meeting_id: str, request: ReportSend):
 def get_report_spoken_text(meeting_id: str):
 
     try:
-        meeting, report = meeting_module.report_manager.get_meeting_and_report(meeting_id=meeting_id)
+        meeting, report = meeting_module.report_exporter.get_meeting_and_report(meeting_id=meeting_id)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 

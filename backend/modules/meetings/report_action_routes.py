@@ -28,7 +28,7 @@ class ActionEdit(BaseModel):
 def add_report_action(meeting_id: str, request: ActionCreate):
 
     try:
-        action = meeting_module.report_manager.add_action(
+        action = meeting_module.action_editor.add_action(
             meeting_id=meeting_id,
             who=request.who,
             what=request.what,
@@ -47,7 +47,7 @@ def add_report_action(meeting_id: str, request: ActionCreate):
 def update_report_action(meeting_id: str, action_id: str, request: ActionEdit):
 
     try:
-        action = meeting_module.report_manager.update_action(
+        action = meeting_module.action_editor.update_action(
             meeting_id=meeting_id,
             action_id=action_id,
             who=request.who,
@@ -71,7 +71,7 @@ def update_report_action(meeting_id: str, action_id: str, request: ActionEdit):
 def delete_report_action(meeting_id: str, action_id: str):
 
     try:
-        deleted = meeting_module.report_manager.delete_action(meeting_id=meeting_id, action_id=action_id)
+        deleted = meeting_module.action_editor.delete_action(meeting_id=meeting_id, action_id=action_id)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 

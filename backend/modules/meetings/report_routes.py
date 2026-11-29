@@ -54,7 +54,7 @@ def get_report(meeting_id: str):
 def edit_report(meeting_id: str, request: ReportEdit):
 
     try:
-        report = meeting_module.report_manager.edit(
+        report = meeting_module.report_editor.edit(
             meeting_id=meeting_id,
             text=request.text,
             decisions=request.decisions,
@@ -73,7 +73,7 @@ def edit_report(meeting_id: str, request: ReportEdit):
 def correct_report(meeting_id: str, request: ReportCorrection):
 
     try:
-        report = meeting_module.report_manager.correct(meeting_id=meeting_id, instruction=request.instruction)
+        report = meeting_module.report_editor.correct(meeting_id=meeting_id, instruction=request.instruction)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
     except Exception:
@@ -89,7 +89,7 @@ def correct_report(meeting_id: str, request: ReportCorrection):
 def validate_report(meeting_id: str):
 
     try:
-        report = meeting_module.report_manager.validate(meeting_id=meeting_id)
+        report = meeting_module.report_validator.validate(meeting_id=meeting_id)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
