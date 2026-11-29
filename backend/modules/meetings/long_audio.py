@@ -5,9 +5,8 @@ class MeetingAudioProcessor(AudioJobProcessor):
     """Transcrit l'audio d'une réunion, puis écrit le compte rendu et cherche les rendez-vous."""
 
     def __init__(self, meeting_store, llm_client, consent_manager, meeting_transcriber, report_writer, splitter, appointment_detector=None):
-        super().__init__(splitter=splitter)
+        super().__init__(splitter=splitter, llm_client=llm_client)
         self.meeting_store = meeting_store
-        self.llm_client = llm_client
         self.consent_manager = consent_manager
         self.meeting_transcriber = meeting_transcriber
         self.report_writer = report_writer
@@ -16,10 +15,6 @@ class MeetingAudioProcessor(AudioJobProcessor):
         self.busy_statuses = ["splitting", "transcribing", "reporting", "detecting"]
         self.consent_message = "Autorisation refusée : je n'enregistre pas sans ton accord."
         self.busy_message = "Un audio est déjà en cours de traitement pour cette réunion."
-
-
-    def wait_for_budget(self):
-        self.llm_client.wait_for_budget(tokens=self.tokens_needed)
 
 
     def prepare(self, meeting_id, audio_file_name, audio_bytes, user_consent, auto_report=True):

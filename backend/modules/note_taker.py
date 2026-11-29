@@ -2,7 +2,7 @@ class NoteTaker:
     """Classe mère des prises de notes par extrait : elle ne s'utilise pas directement.
 
     Elle fait les notes d'un extrait (avec une seconde chance si l'IA répond « rien d'important »
-    pour un long extrait) et regroupe les notes quand il y en a trop.
+    pour un long extrait), regroupe les notes quand il y en a trop et les condense si elles sont trop longues.
     Chaque classe fille dit seulement comment présenter l'extrait à l'IA.
     """
 
@@ -13,6 +13,7 @@ class NoteTaker:
 
         self.llm_client = llm_client
         self.notes_context = notes_context
+        self.max_notes_size = max_notes_size
         self.max_group_size = max_notes_size // 2
 
         self.long_chunk_words = 120
@@ -64,3 +65,17 @@ class NoteTaker:
             groups.append(current_group)
 
         return groups
+
+
+    def condense_notes(self, notes, ask, condense_context, too_long_message):
+        """Regroupe et résume les notes tant qu'elles dépassent la taille maximale."""
+
+        while len("\n\n".join(notes)) > self.max_notes_size:
+            groups = self.group_notes(notes=notes)
+
+            if len(groups) >= len(notes):
+                raise ValueError(too_long_message)
+
+            notes = [ask(context=condense_context, text_interaction="\n\n".join(group)) for group in groups]
+
+        return notes

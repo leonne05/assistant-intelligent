@@ -9,12 +9,13 @@ class AudioJobProcessor:
     Chaque classe fille dit comment transcrire un morceau et quoi faire après.
     """
 
-    def __init__(self, splitter):
+    def __init__(self, splitter, llm_client):
 
         if type(self) is AudioJobProcessor:
             raise TypeError("AudioJobProcessor est une classe mère : crée plutôt une de ses classes filles.")
 
         self.splitter = splitter
+        self.llm_client = llm_client
         self.jobs = {}
 
         self.max_audio_bytes = 600 * 1024 * 1024
@@ -34,7 +35,8 @@ class AudioJobProcessor:
 
 
     def wait_for_budget(self):
-        raise NotImplementedError("La classe fille doit attendre que le service accepte un nouveau morceau.")
+        """Attend que le service d'IA accepte un nouveau morceau (pour ne pas dépasser la limite d'utilisation)."""
+        self.llm_client.wait_for_budget(tokens=self.tokens_needed)
 
 
     def after_transcription(self, target_id, job):

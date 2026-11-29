@@ -5,16 +5,11 @@ class LongAudioProcessor(AudioJobProcessor):
     """Transcrit l'audio d'un cours, morceau par morceau."""
 
     def __init__(self, course_store, llm_client, course_transcriber, splitter):
-        super().__init__(splitter=splitter)
+        super().__init__(splitter=splitter, llm_client=llm_client)
         self.course_store = course_store
-        self.llm_client = llm_client
         self.course_transcriber = course_transcriber
 
         self.busy_message = "Un audio est déjà en cours de traitement pour ce cours."
-
-
-    def wait_for_budget(self):
-        self.llm_client.wait_for_budget(tokens=self.tokens_needed)
 
 
     def prepare(self, course_id, audio_file_name, audio_bytes, user_consent):

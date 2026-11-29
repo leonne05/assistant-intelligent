@@ -17,8 +17,6 @@ class ReportWriter(MeetingTool):
         self.actions_context = actions_context
         self.condense_context = condense_context
 
-        self.max_notes_size = 20000
-
 
     def get_meeting_header(self, meeting):
 
@@ -64,16 +62,12 @@ class ReportWriter(MeetingTool):
     def condense_notes(self, notes):
         """Regroupe et résume les notes tant qu'elles sont trop longues pour un seul compte rendu."""
 
-        while len("\n\n".join(notes)) > self.max_notes_size:
-            groups = self.note_taker.group_notes(notes=notes)
-
-            if len(groups) >= len(notes):
-                raise ValueError("Cette réunion est trop longue pour un compte rendu.")
-
-            notes = [
-                self.llm_client.ask_paced(context=self.condense_context, text_interaction="\n\n".join(group))
-                for group in groups
-            ]
+        notes = self.note_taker.condense_notes(
+            notes=notes,
+            ask=self.llm_client.ask_paced,
+            condense_context=self.condense_context,
+            too_long_message="Cette réunion est trop longue pour un compte rendu.",
+        )
 
         return "\n\n".join(notes)
 
