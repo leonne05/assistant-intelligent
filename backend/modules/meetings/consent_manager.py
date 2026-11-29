@@ -1,8 +1,11 @@
-class ConsentManager:
+from modules.meetings.meeting_tool import MeetingTool
+
+
+class ConsentManager(MeetingTool):
     """Gère l'accord des participants : rien n'est enregistré sans l'accord de tout le monde."""
 
     def __init__(self, meeting_store):
-        self.meeting_store = meeting_store
+        super().__init__(meeting_store=meeting_store)
 
 
     def update_status(self, meeting):
@@ -19,7 +22,7 @@ class ConsentManager:
 
     def set_consent(self, meeting_id, participant_name, accepted):
 
-        meeting = self.meeting_store.get_meeting(meeting_id=meeting_id)
+        meeting = self.get_meeting(meeting_id=meeting_id)
 
         if meeting is None:
             return None
@@ -32,7 +35,7 @@ class ConsentManager:
 
                 participant["consent"] = accepted
                 self.update_status(meeting=meeting)
-                self.meeting_store.save_meeting(meeting_id=meeting_id)
+                self.save_meeting(meeting_id=meeting_id)
 
                 return meeting
 

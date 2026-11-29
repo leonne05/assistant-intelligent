@@ -4,9 +4,13 @@ from modules.audio_job_processor import AudioJobProcessor
 class MeetingAudioProcessor(AudioJobProcessor):
     """Transcrit l'audio d'une réunion, puis écrit le compte rendu et cherche les rendez-vous."""
 
-    def __init__(self, meetings_service, splitter, appointment_detector=None):
+    def __init__(self, meeting_store, llm_client, consent_manager, meeting_transcriber, report_writer, splitter, appointment_detector=None):
         super().__init__(splitter=splitter)
-        self.meetings_service = meetings_service
+        self.meeting_store = meeting_store
+        self.llm_client = llm_client
+        self.consent_manager = consent_manager
+        self.meeting_transcriber = meeting_transcriber
+        self.report_writer = report_writer
         self.appointment_detector = appointment_detector
 
         self.busy_statuses = ["splitting", "transcribing", "reporting", "detecting"]
@@ -15,12 +19,12 @@ class MeetingAudioProcessor(AudioJobProcessor):
 
 
     def wait_for_budget(self):
-        self.meetings_service.llm_client.wait_for_budget(tokens=self.tokens_needed)
+        self.llm_client.wait_for_budget(tokens=self.tokens_needed)
 
 
     def prepare(self, meeting_id, audio_file_name, audio_bytes, user_consent, auto_report=True):
 
-        meeting = self.meetings_service.meetings.get(meeting_id)
+        meeting = self.meeting_store.get_meeting(meeting_id=meeting_id)
 
         if meeting is None:
             return None
@@ -28,7 +32,7 @@ class MeetingAudioProcessor(AudioJobProcessor):
         if not user_consent:
             raise PermissionError(self.consent_message)
 
-        self.meetings_service.check_participants_consent(meeting=meeting)
+        self.consent_manager.check_participants_consent(meeting=meeting)
 
         return self.start_job(
             target_id=meeting_id,
@@ -47,7 +51,7 @@ class MeetingAudioProcessor(AudioJobProcessor):
 
     def transcribe_one_part(self, target_id, part_name, part_bytes):
 
-        return self.meetings_service.transcribe_chunk(
+        return self.meeting_transcriber.transcribe_chunk(
             meeting_id=target_id,
             audio_file_name=part_name,
             audio_bytes=part_bytes,
@@ -73,7 +77,7 @@ class MeetingAudioProcessor(AudioJobProcessor):
     def finish_live(self, meeting_id):
         """Fin d'une réunion écoutée en direct : compte rendu et rendez-vous, comme pour un audio envoyé."""
 
-        meeting = self.meetings_service.meetings.get(meeting_id)
+        meeting = self.meeting_store.get_meeting(meeting_id=meeting_id)
 
         if meeting is None or not meeting["chunks"]:
             raise ValueError("Aucune parole n'a été transcrite pour cette réunion.")
@@ -102,7 +106,7 @@ class MeetingAudioProcessor(AudioJobProcessor):
     def write_report(self, meeting_id, job):
 
         try:
-            self.meetings_service.generate_report(meeting_id=meeting_id)
+            self.report_writer.generate_report(meeting_id=meeting_id)
         except Exception as error:
             job["report_error"] = str(error)
 
@@ -125,6 +129,6 @@ class MeetingAudioProcessor(AudioJobProcessor):
         if job is None:
             return None
 
-        meeting = self.meetings_service.meetings.get(meeting_id)
+        meeting = self.meeting_store.get_meeting(meeting_id=meeting_id)
 
         return {**job, "chunk_count": meeting["chunk_count"] if meeting else 0}

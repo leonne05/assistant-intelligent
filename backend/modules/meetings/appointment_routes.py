@@ -2,21 +2,11 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Optional
 
-from modules.meetings.appointment_manager import AppointmentManager
-from modules.meetings.appointment_notifier import AppointmentNotifier
-from modules.meetings.message_sender import SimulatedMessageSender
-from modules.meetings.planning_routes import conflict_detector, simulated_agenda
-from modules.meetings.routes import appointment_detector, meetings_service
+from modules.meetings.meeting_instance import meeting_module
 
 
+# Rendez-vous cités pendant une réunion : détecter, accepter, refuser, prévenir la personne.
 router = APIRouter(prefix="/meetings", tags=["meetings-appointments"])
-
-appointment_manager = AppointmentManager(
-    meetings_service=meetings_service,
-    agenda_source=simulated_agenda,
-    conflict_detector=conflict_detector,
-)
-appointment_notifier = AppointmentNotifier(meetings_service=meetings_service, sender=SimulatedMessageSender())
 
 
 
@@ -49,7 +39,7 @@ def check_result(result, missing_message):
 def detect_appointments(meeting_id: str):
 
     try:
-        result = appointment_detector.detect(meeting_id=meeting_id)
+        result = meeting_module.appointment_detector.detect(meeting_id=meeting_id)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
     except Exception:
@@ -62,7 +52,7 @@ def detect_appointments(meeting_id: str):
 def list_appointments(meeting_id: str):
 
     appointments = check_result(
-        result=appointment_manager.list_appointments(meeting_id=meeting_id),
+        result=meeting_module.appointment_manager.list_appointments(meeting_id=meeting_id),
         missing_message="Réunion introuvable.",
     )
 
@@ -73,7 +63,7 @@ def list_appointments(meeting_id: str):
 def accept_appointment(meeting_id: str, appointment_id: str, request: AppointmentAccept):
 
     try:
-        result = appointment_manager.accept(
+        result = meeting_module.appointment_manager.accept(
             meeting_id=meeting_id,
             appointment_id=appointment_id,
             time=request.time,
@@ -90,7 +80,7 @@ def accept_appointment(meeting_id: str, appointment_id: str, request: Appointmen
 def reject_appointment(meeting_id: str, appointment_id: str):
 
     try:
-        result = appointment_manager.reject(meeting_id=meeting_id, appointment_id=appointment_id)
+        result = meeting_module.appointment_manager.reject(meeting_id=meeting_id, appointment_id=appointment_id)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
@@ -101,7 +91,7 @@ def reject_appointment(meeting_id: str, appointment_id: str):
 def get_appointment_message(meeting_id: str, appointment_id: str):
 
     try:
-        result = appointment_notifier.build_draft(meeting_id=meeting_id, appointment_id=appointment_id)
+        result = meeting_module.appointment_notifier.build_draft(meeting_id=meeting_id, appointment_id=appointment_id)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
@@ -115,7 +105,7 @@ def send_appointment_message(meeting_id: str, appointment_id: str, request: Mess
         raise HTTPException(status_code=403, detail="Envoi annulé : il faut confirmer l'envoi (confirm à true).")
 
     try:
-        result = appointment_notifier.send(
+        result = meeting_module.appointment_notifier.send(
             meeting_id=meeting_id,
             appointment_id=appointment_id,
             body=request.body,

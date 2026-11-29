@@ -7,6 +7,10 @@ class NoteTaker:
     """
 
     def __init__(self, llm_client, notes_context, max_notes_size):
+
+        if type(self) is NoteTaker:
+            raise TypeError("NoteTaker est une classe mère : crée plutôt une de ses classes filles.")
+
         self.llm_client = llm_client
         self.notes_context = notes_context
         self.max_group_size = max_notes_size // 2

@@ -7,8 +7,8 @@ from modules.meetings.meeting_tool import MeetingTool
 class AppointmentManager(MeetingTool):
     """Gère les rendez-vous détectés : l'utilisateur les accepte (ajout à l'agenda) ou les refuse."""
 
-    def __init__(self, meetings_service, agenda_source, conflict_detector):
-        super().__init__(meetings_service=meetings_service)
+    def __init__(self, meeting_store, agenda_source, conflict_detector):
+        super().__init__(meeting_store=meeting_store)
         self.agenda_source = agenda_source
         self.conflict_detector = conflict_detector
 

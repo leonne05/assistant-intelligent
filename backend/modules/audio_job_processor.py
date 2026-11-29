@@ -10,6 +10,10 @@ class AudioJobProcessor:
     """
 
     def __init__(self, splitter):
+
+        if type(self) is AudioJobProcessor:
+            raise TypeError("AudioJobProcessor est une classe mère : crée plutôt une de ses classes filles.")
+
         self.splitter = splitter
         self.jobs = {}
 

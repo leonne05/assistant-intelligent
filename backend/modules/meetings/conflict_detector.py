@@ -1,12 +1,14 @@
 from datetime import datetime, timedelta
 
+from modules.meetings.meeting_tool import MeetingTool
 
-class ConflictDetector:
+
+class ConflictDetector(MeetingTool):
     """Cherche ce qui se passe en même temps qu'une réunion (agenda et autres réunions)."""
 
-    def __init__(self, agenda_source, meetings_service):
+    def __init__(self, meeting_store, agenda_source):
+        super().__init__(meeting_store=meeting_store)
         self.agenda_source = agenda_source
-        self.meetings_service = meetings_service
 
         self.day_start_hour = 8
         self.day_end_hour = 19
@@ -22,8 +24,8 @@ class ConflictDetector:
         periods = []
         own_event_id = None
 
-        if ignore_meeting_id is not None and ignore_meeting_id in self.meetings_service.meetings:
-            own_event_id = self.meetings_service.meetings[ignore_meeting_id].get("agenda_event_id")
+        if ignore_meeting_id is not None and ignore_meeting_id in self.meetings:
+            own_event_id = self.meetings[ignore_meeting_id].get("agenda_event_id")
 
         for event in self.agenda_source.get_events(day=day):
 
@@ -37,7 +39,7 @@ class ConflictDetector:
                 "source": self.agenda_source.name,
             })
 
-        for meeting in self.meetings_service.meetings.values():
+        for meeting in self.meetings.values():
 
             if meeting["meeting_id"] == ignore_meeting_id or not meeting.get("start"):
                 continue

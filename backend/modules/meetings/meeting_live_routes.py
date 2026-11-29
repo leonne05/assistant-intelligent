@@ -3,13 +3,18 @@ from pydantic import BaseModel
 from typing import Optional
 
 from modules.listening_routes import add_common_routes, call_session
+from modules.meetings.meeting_instance import meeting_module
 from modules.meetings.meeting_session import MeetingSession
-from modules.meetings.routes import meeting_audio_processor, meetings_service
 
 
 # Écoute en direct d'une réunion : proposer, répondre, puis les routes communes (audio, pause, arrêt...).
 meeting_live_router = APIRouter(prefix="/live/meetings", tags=["live-meetings"])
-meeting_session = MeetingSession(meetings_service=meetings_service, audio_processor=meeting_audio_processor)
+meeting_session = MeetingSession(
+    meeting_store=meeting_module.meeting_store,
+    consent_manager=meeting_module.consent_manager,
+    meeting_transcriber=meeting_module.meeting_transcriber,
+    audio_processor=meeting_module.meeting_audio_processor,
+)
 
 
 

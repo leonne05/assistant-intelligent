@@ -6,8 +6,8 @@ from modules.meetings.meeting_tool import MeetingTool
 class ReminderBuilder(MeetingTool):
     """Écrit le rappel des actions en retard ou bientôt dues (le texte peut être lu par la voix de JARVIS)."""
 
-    def __init__(self, meetings_service, action_tracker):
-        super().__init__(meetings_service=meetings_service)
+    def __init__(self, meeting_store, action_tracker):
+        super().__init__(meeting_store=meeting_store)
         self.action_tracker = action_tracker
         self.default_days_ahead = 3
 

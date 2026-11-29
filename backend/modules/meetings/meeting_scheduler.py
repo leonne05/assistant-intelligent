@@ -6,8 +6,8 @@ from modules.meetings.meeting_tool import MeetingTool
 class MeetingScheduler(MeetingTool):
     """Fixe la date et la durée d'une réunion, signale les conflits et l'ajoute à l'agenda."""
 
-    def __init__(self, meetings_service, agenda_source, conflict_detector):
-        super().__init__(meetings_service=meetings_service)
+    def __init__(self, meeting_store, agenda_source, conflict_detector):
+        super().__init__(meeting_store=meeting_store)
         self.agenda_source = agenda_source
         self.conflict_detector = conflict_detector
 

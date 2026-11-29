@@ -2,17 +2,20 @@ import os
 import re
 from datetime import datetime
 
-from modules.module6_llm import LlmClient
+from modules.meetings.meeting_tool import MeetingTool
 
 
-class ReportManager:
-    def __init__(self, meetings_service, exporter, sender):
-        self.meetings_service = meetings_service
+class ReportManager(MeetingTool):
+    """Gère le compte rendu après sa rédaction : modifier, corriger, actions, valider, envoyer, exporter."""
+
+    def __init__(self, meeting_store, llm_client, details_reader, report_writer, exporter, sender, correct_context):
+        super().__init__(meeting_store=meeting_store)
+        self.llm_client = llm_client
+        self.details_reader = details_reader
+        self.report_writer = report_writer
         self.exporter = exporter
         self.sender = sender
-        self.correct_context = LlmClient.read_file(
-            file_path=os.path.join(os.path.dirname(__file__), "context_meeting_correct.txt")
-        )
+        self.correct_context = correct_context
 
         self.max_text_length = 8000
         self.max_instruction_length = 1000
@@ -26,7 +29,7 @@ class ReportManager:
 
     def get_meeting_and_report(self, meeting_id):
 
-        meeting = self.meetings_service.meetings.get(meeting_id)
+        meeting = self.get_meeting(meeting_id=meeting_id)
 
         if meeting is None:
             return None, None
@@ -89,13 +92,13 @@ class ReportManager:
             report["text"] = text
 
         if decisions is not None:
-            report["decisions"] = self.meetings_service.clean_text_list(raw_list=decisions)
+            report["decisions"] = self.details_reader.clean_text_list(raw_list=decisions)
 
         if open_points is not None:
-            report["open_points"] = self.meetings_service.clean_text_list(raw_list=open_points)
+            report["open_points"] = self.details_reader.clean_text_list(raw_list=open_points)
 
         self.mark_as_draft(report=report)
-        self.meetings_service.save_meeting(meeting_id=meeting_id)
+        self.save_meeting(meeting_id=meeting_id)
 
         return report
 
@@ -115,10 +118,10 @@ class ReportManager:
         if len(instruction) > self.max_instruction_length:
             raise ValueError("La correction est trop longue : résume-la en quelques phrases.")
 
-        new_text = self.meetings_service.llm_client.ask_paced(
+        new_text = self.llm_client.ask_paced(
             context=self.correct_context,
             text_interaction=(
-                self.meetings_service.get_meeting_header(meeting=meeting)
+                self.report_writer.get_meeting_header(meeting=meeting)
                 + "\n\n## Compte rendu actuel\n\n" + report["text"]
                 + "\n\n## Correction demandée\n\n" + instruction
             ),
@@ -130,24 +133,21 @@ class ReportManager:
         report["text"] = new_text
         report["details_outdated"] = False
 
-        try:
-            answer = self.meetings_service.llm_client.ask_paced(
-                context=self.meetings_service.actions_context,
-                text_interaction=(
-                    self.meetings_service.get_calendar_text() + "\n\n"
-                    + self.meetings_service.get_meeting_header(meeting=meeting)
-                    + "\n\n## Notes prises pendant la réunion\n\n" + new_text
-                ),
-            )
-            details = self.meetings_service.parse_report_data(answer=answer)
+        meeting_text = (
+            self.report_writer.get_meeting_header(meeting=meeting)
+            + "\n\n## Notes prises pendant la réunion\n\n" + new_text
+        )
+        details, details_available = self.report_writer.read_details(meeting_text=meeting_text)
+
+        if details_available:
             report["decisions"] = details["decisions"]
             report["actions"] = details["actions"]
             report["open_points"] = details["open_points"]
-        except Exception:
+        else:
             report["details_outdated"] = True
 
         self.mark_as_draft(report=report)
-        self.meetings_service.save_meeting(meeting_id=meeting_id)
+        self.save_meeting(meeting_id=meeting_id)
 
         return report
 
@@ -164,7 +164,7 @@ class ReportManager:
         if not what:
             raise ValueError("Dis ce qu'il faut faire.")
 
-        if len(report["actions"]) >= self.meetings_service.max_list_items:
+        if len(report["actions"]) >= self.details_reader.max_list_items:
             raise ValueError("Il y a déjà trop d'actions : supprime-en une avant d'en ajouter.")
 
         action = {
@@ -177,7 +177,7 @@ class ReportManager:
         report["actions"].append(action)
 
         self.mark_as_draft(report=report)
-        self.meetings_service.save_meeting(meeting_id=meeting_id)
+        self.save_meeting(meeting_id=meeting_id)
 
         return action
 
@@ -219,7 +219,7 @@ class ReportManager:
         if content_changed:
             self.mark_as_draft(report=report)
 
-        self.meetings_service.save_meeting(meeting_id=meeting_id)
+        self.save_meeting(meeting_id=meeting_id)
 
         return action
 
@@ -238,7 +238,7 @@ class ReportManager:
 
         report["actions"] = remaining
         self.mark_as_draft(report=report)
-        self.meetings_service.save_meeting(meeting_id=meeting_id)
+        self.save_meeting(meeting_id=meeting_id)
 
         return True
 
@@ -255,7 +255,7 @@ class ReportManager:
 
         report["status"] = "validated"
         report["validated_at"] = datetime.now().isoformat(timespec="seconds")
-        self.meetings_service.save_meeting(meeting_id=meeting_id)
+        self.save_meeting(meeting_id=meeting_id)
 
         return report
 
@@ -329,14 +329,14 @@ class ReportManager:
 
         report["status"] = "sent"
         report["sent_at"] = datetime.now().isoformat(timespec="seconds")
-        self.meetings_service.save_meeting(meeting_id=meeting_id)
+        self.save_meeting(meeting_id=meeting_id)
 
         return {"meeting_id": meeting_id, "channel": self.sender.channel, "messages": sent_messages}
 
 
     def get_outbox(self, meeting_id):
 
-        meeting = self.meetings_service.meetings.get(meeting_id)
+        meeting = self.get_meeting(meeting_id=meeting_id)
 
         if meeting is None:
             return None

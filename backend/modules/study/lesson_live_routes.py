@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from typing import Optional
 
 from modules.listening_routes import add_common_routes, call_session
-from modules.meetings.planning_routes import simulated_agenda
+from modules.meetings.meeting_instance import meeting_module
 from modules.study.lesson_schedule import LessonScheduleWatcher
 from modules.study.lesson_session import LessonSession
 from modules.study.study_instance import study_module
@@ -17,7 +17,7 @@ lesson_session = LessonSession(
     subject_manager=study_module.subject_manager,
     lesson_processor=study_module.lesson_processor,
 )
-lesson_schedule_watcher = LessonScheduleWatcher(agenda_source=simulated_agenda)
+lesson_schedule_watcher = LessonScheduleWatcher(agenda_source=meeting_module.simulated_agenda)
 
 
 

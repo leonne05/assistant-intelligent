@@ -6,8 +6,9 @@ from modules.meetings.meeting_tool import MeetingTool
 class AppointmentNotifier(MeetingTool):
     """Prépare et envoie, avec l'accord de l'utilisateur, un message à la personne du rendez-vous."""
 
-    def __init__(self, meetings_service, sender):
-        super().__init__(meetings_service=meetings_service)
+    def __init__(self, meeting_store, calendar_text, sender):
+        super().__init__(meeting_store=meeting_store)
+        self.calendar_text = calendar_text
         self.sender = sender
         self.max_body_length = 2000
 
@@ -36,7 +37,7 @@ class AppointmentNotifier(MeetingTool):
 
     def build_draft_body(self, appointment):
 
-        day_text = self.meetings_service.format_date(day=date.fromisoformat(appointment["date"]))
+        day_text = self.calendar_text.format_date(day=date.fromisoformat(appointment["date"]))
         time_text = f" à {appointment['time']}" if appointment["time"] else ""
 
         return f"Bonjour {appointment['with']},\n\nJe te confirme notre rendez-vous « {appointment['title']} » le {day_text}{time_text}."

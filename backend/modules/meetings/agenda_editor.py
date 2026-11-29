@@ -4,8 +4,9 @@ from modules.meetings.meeting_tool import MeetingTool
 class AgendaEditor(MeetingTool):
     """Modifie l'ordre du jour d'une réunion (les points à aborder)."""
 
-    def __init__(self, meetings_service):
-        super().__init__(meetings_service=meetings_service)
+    def __init__(self, meeting_store, meeting_creator):
+        super().__init__(meeting_store=meeting_store)
+        self.meeting_creator = meeting_creator
         self.max_point_length = 200
 
 
@@ -21,9 +22,9 @@ class AgendaEditor(MeetingTool):
 
     def check_size(self, points):
 
-        if len(points) > self.meetings_service.max_agenda_items:
+        if len(points) > self.meeting_creator.max_agenda_items:
             raise ValueError(
-                f"L'ordre du jour peut avoir {self.meetings_service.max_agenda_items} points au maximum."
+                f"L'ordre du jour peut avoir {self.meeting_creator.max_agenda_items} points au maximum."
             )
 
 

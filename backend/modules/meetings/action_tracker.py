@@ -6,8 +6,8 @@ from modules.meetings.meeting_tool import MeetingTool
 class ActionTracker(MeetingTool):
     """Rassemble les actions de toutes les réunions dont le compte rendu est validé ou envoyé."""
 
-    def __init__(self, meetings_service):
-        super().__init__(meetings_service=meetings_service)
+    def __init__(self, meeting_store):
+        super().__init__(meeting_store=meeting_store)
         self.followed_statuses = ["validated", "sent"]
 
 
@@ -40,7 +40,7 @@ class ActionTracker(MeetingTool):
         today = today or date.today()
         actions = []
 
-        for meeting in self.meetings_service.meetings.values():
+        for meeting in self.meetings.values():
             report = meeting.get("report")
 
             if report is None or report["status"] not in self.followed_statuses:

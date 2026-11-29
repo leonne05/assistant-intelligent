@@ -1,12 +1,14 @@
 from datetime import datetime
 
+from modules.meetings.meeting_tool import MeetingTool
 
-class ReportWriter:
+
+class ReportWriter(MeetingTool):
     """Rédige le compte rendu d'une réunion à partir des notes de chaque morceau, puis en tire les actions."""
 
     def __init__(self, meeting_store, llm_client, note_taker, calendar_text, details_reader,
                  report_context, actions_context, condense_context):
-        self.meeting_store = meeting_store
+        super().__init__(meeting_store=meeting_store)
         self.llm_client = llm_client
         self.note_taker = note_taker
         self.calendar_text = calendar_text
@@ -45,7 +47,7 @@ class ReportWriter:
             if chunk_summary is None:
                 chunk_summary = self.note_taker.summarize_chunk(chunk_text=chunk_text, meeting=meeting)
                 meeting["chunk_summaries"][index] = chunk_summary
-                self.meeting_store.save_meeting(meeting_id=meeting_id)
+                self.save_meeting(meeting_id=meeting_id)
 
             if not self.note_taker.is_empty_note(note=chunk_summary):
                 notes.append(chunk_summary)
@@ -91,7 +93,7 @@ class ReportWriter:
 
     def generate_report(self, meeting_id):
 
-        meeting = self.meeting_store.get_meeting(meeting_id=meeting_id)
+        meeting = self.get_meeting(meeting_id=meeting_id)
 
         if meeting is None:
             return None
@@ -115,6 +117,6 @@ class ReportWriter:
             "generated_at": datetime.now().isoformat(timespec="seconds"),
         }
 
-        self.meeting_store.save_meeting(meeting_id=meeting_id)
+        self.save_meeting(meeting_id=meeting_id)
 
         return meeting["report"]

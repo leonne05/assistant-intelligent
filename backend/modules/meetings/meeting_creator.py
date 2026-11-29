@@ -1,12 +1,14 @@
 import uuid
 from datetime import datetime
 
+from modules.meetings.meeting_tool import MeetingTool
 
-class MeetingCreator:
+
+class MeetingCreator(MeetingTool):
     """Crée une réunion : titre, participants (sans doublon) et ordre du jour, puis l'enregistre."""
 
     def __init__(self, meeting_store, consent_manager):
-        self.meeting_store = meeting_store
+        super().__init__(meeting_store=meeting_store)
         self.consent_manager = consent_manager
 
         self.max_participants = 20

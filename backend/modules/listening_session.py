@@ -11,6 +11,10 @@ class ListeningSession:
     """
 
     def __init__(self):
+
+        if type(self) is ListeningSession:
+            raise TypeError("ListeningSession est une classe mère : crée plutôt une de ses classes filles.")
+
         self.sessions = {}
         self.extras = {}
         self.finish_on_stop = False

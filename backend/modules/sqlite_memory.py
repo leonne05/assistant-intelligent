@@ -12,6 +12,10 @@ class SqliteMemory:
     """
 
     def __init__(self, database_path):
+
+        if type(self) is SqliteMemory:
+            raise TypeError("SqliteMemory est une classe mère : crée plutôt une de ses classes filles.")
+
         self.database_path = database_path
         os.makedirs(os.path.dirname(self.database_path), exist_ok=True)
         self.create_tables()

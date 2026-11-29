@@ -1,24 +1,22 @@
 import json
-import os
 import re
 import uuid
 from datetime import date, datetime
 
 from modules.meetings.meeting_tool import MeetingTool
-from modules.module6_llm import LlmClient
 
 
 class AppointmentDetector(MeetingTool):
     """Repère, dans la transcription d'une réunion, les rendez-vous donnés à voix haute."""
 
-    def __init__(self, meetings_service):
-        super().__init__(meetings_service=meetings_service)
-        self.context = LlmClient.read_file(
-            file_path=os.path.join(os.path.dirname(__file__), "context_meeting_appointments.txt")
-        )
+    def __init__(self, meeting_store, llm_client, calendar_text, context):
+        super().__init__(meeting_store=meeting_store)
+        self.llm_client = llm_client
+        self.calendar_text = calendar_text
+        self.context = context
         self.hint_words = (
-            self.meetings_service.week_days
-            + self.meetings_service.months
+            self.calendar_text.week_days
+            + self.calendar_text.months
             + ["demain", "prochain", "semaine", "heure"]
         )
         self.max_appointments = 20
@@ -85,9 +83,9 @@ class AppointmentDetector(MeetingTool):
 
         owner_text = f"\n\nDétenteur de JARVIS : {owner}" if owner else ""
 
-        answer = self.meetings_service.llm_client.ask_paced(
+        answer = self.llm_client.ask_paced(
             context=self.context,
-            text_interaction=self.meetings_service.get_calendar_text() + owner_text + "\n\nExtrait de la réunion :\n" + chunk_text,
+            text_interaction=self.calendar_text.get_calendar_text() + owner_text + "\n\nExtrait de la réunion :\n" + chunk_text,
         )
 
         return self.parse(answer=answer)

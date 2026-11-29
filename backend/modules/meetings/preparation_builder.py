@@ -10,8 +10,9 @@ class PreparationBuilder(MeetingTool):
     ce qui reste ouvert des réunions précédentes et les conflits d'agenda.
     """
 
-    def __init__(self, meetings_service, conflict_detector):
-        super().__init__(meetings_service=meetings_service)
+    def __init__(self, meeting_store, calendar_text, conflict_detector):
+        super().__init__(meeting_store=meeting_store)
+        self.calendar_text = calendar_text
         self.conflict_detector = conflict_detector
 
         self.max_previous_meetings = 3
@@ -25,7 +26,7 @@ class PreparationBuilder(MeetingTool):
 
         start = datetime.fromisoformat(meeting["start"])
         end = start + timedelta(minutes=meeting["duration_minutes"])
-        day_text = self.meetings_service.format_date(day=start.date())
+        day_text = self.calendar_text.format_date(day=start.date())
 
         return f"{day_text}, de {start:%H:%M} à {end:%H:%M} ({meeting['duration_minutes']} min)"
 
@@ -35,7 +36,7 @@ class PreparationBuilder(MeetingTool):
         names = {participant["name"].lower() for participant in meeting["participants"]}
         previous = []
 
-        for other in self.meetings_service.meetings.values():
+        for other in self.meetings.values():
 
             if other["meeting_id"] == meeting["meeting_id"] or other.get("report") is None:
                 continue

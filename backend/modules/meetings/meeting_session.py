@@ -4,9 +4,11 @@ from modules.listening_session import ListeningSession
 class MeetingSession(ListeningSession):
     """Séance d'écoute d'une réunion : JARVIS écoute en direct, puis écrit le compte rendu."""
 
-    def __init__(self, meetings_service, audio_processor):
+    def __init__(self, meeting_store, consent_manager, meeting_transcriber, audio_processor):
         super().__init__()
-        self.meetings_service = meetings_service
+        self.meeting_store = meeting_store
+        self.consent_manager = consent_manager
+        self.meeting_transcriber = meeting_transcriber
         self.audio_processor = audio_processor
         self.finish_on_stop = True
 
@@ -18,7 +20,7 @@ class MeetingSession(ListeningSession):
 
 
     def get_meeting(self, meeting_id):
-        return self.meetings_service.meetings.get(meeting_id)
+        return self.meeting_store.get_meeting(meeting_id=meeting_id)
 
 
     def target_exists(self, target_id):
@@ -42,7 +44,7 @@ class MeetingSession(ListeningSession):
 
         if status is not None and owner and owner.strip():
             self.get_meeting(meeting_id=target_id)["owner"] = " ".join(owner.split())[:60]
-            self.meetings_service.save_meeting(meeting_id=target_id)
+            self.meeting_store.save_meeting(meeting_id=target_id)
 
         return status
 
@@ -55,7 +57,7 @@ class MeetingSession(ListeningSession):
         if meeting is not None and accepted and everyone_agrees:
             for participant in meeting["participants"]:
                 if participant["consent"] is None:
-                    self.meetings_service.set_consent(
+                    self.consent_manager.set_consent(
                         meeting_id=target_id, participant_name=participant["name"], accepted=True
                     )
 
@@ -63,12 +65,12 @@ class MeetingSession(ListeningSession):
 
 
     def check_can_listen(self, target_id):
-        self.meetings_service.check_participants_consent(meeting=self.get_meeting(meeting_id=target_id))
+        self.consent_manager.check_participants_consent(meeting=self.get_meeting(meeting_id=target_id))
 
 
     def receive_audio(self, target_id, audio_file_name, audio_bytes):
 
-        self.meetings_service.transcribe_chunk(
+        self.meeting_transcriber.transcribe_chunk(
             meeting_id=target_id,
             audio_file_name=audio_file_name,
             audio_bytes=audio_bytes,
