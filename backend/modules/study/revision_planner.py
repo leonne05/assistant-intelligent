@@ -1,6 +1,5 @@
 import hashlib
 import math
-import re
 import uuid
 from datetime import date, datetime, timedelta
 
@@ -10,13 +9,13 @@ from modules.study.study_tool import StudyTool
 class RevisionPlanner(StudyTool):
     """Prépare un plan de révision jour par jour jusqu'à l'examen d'une matière, et l'exporte."""
 
-    def __init__(self, course_store, llm_client, gap_tracker, calendar_text, subject_manager, study_exporter, digest_context):
+    def __init__(self, course_store, llm_client, gap_tracker, calendar_text, subject_manager, file_maker, digest_context):
         super().__init__(course_store=course_store)
         self.llm_client = llm_client
         self.gap_tracker = gap_tracker
         self.calendar_text = calendar_text
         self.subject_manager = subject_manager
-        self.study_exporter = study_exporter
+        self.file_maker = file_maker
         self.digest_context = digest_context
 
         self.min_minutes = 15
@@ -431,26 +430,13 @@ class RevisionPlanner(StudyTool):
         if plan["status"] != "done":
             raise ValueError(f"Ce plan n'est pas prêt (statut : {plan['status']}).")
 
-        if file_format not in self.study_exporter.formats:
-            raise ValueError("Format inconnu : choisis pdf, docx ou md.")
+        self.file_maker.check_format(file_format=file_format)
 
-        markdown = self.build_markdown(plan=plan)
+        safe_subject = self.file_maker.safe_name(text=plan["subject"], default="matiere")
 
-        if file_format == "md":
-            data = markdown.encode("utf-8")
-        else:
-            blocks = self.study_exporter.parse_markdown(markdown=markdown)
-
-            if file_format == "pdf":
-                data = self.study_exporter.build_pdf(blocks=blocks, title=f"Plan de révision {plan['subject']}")
-            else:
-                data = self.study_exporter.build_docx(blocks=blocks)
-
-        safe_subject = re.sub(r"[^A-Za-z0-9_-]+", "_", plan["subject"]).strip("_") or "matiere"
-        file_info = self.study_exporter.formats[file_format]
-
-        return {
-            "file_name": f"jarvis_plan_{safe_subject}_{plan['exam_date']}.{file_info['extension']}",
-            "media_type": file_info["media_type"],
-            "data": data,
-        }
+        return self.file_maker.make_file(
+            markdown=self.build_markdown(plan=plan),
+            title=f"Plan de révision {plan['subject']}",
+            file_format=file_format,
+            file_name=f"jarvis_plan_{safe_subject}_{plan['exam_date']}",
+        )

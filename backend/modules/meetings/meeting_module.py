@@ -1,11 +1,11 @@
 import os
 
 from modules.calendar_text import CalendarText
+from modules.file_maker import FileMaker
 from modules.module6_llm import LlmClient
 from modules.simulated_agenda import SimulatedAgenda
 from modules.speech import SpokenTextBuilder
 from modules.study.audio_splitter import AudioSplitter
-from modules.study.exporter import StudyExporter
 from modules.meetings.action_tracker import ActionTracker
 from modules.meetings.action_editor import ActionEditor
 from modules.meetings.agenda_editor import AgendaEditor
@@ -51,6 +51,7 @@ class MeetingModule:
         self.simulated_agenda = SimulatedAgenda()
         self.message_sender = SimulatedMessageSender()
         self.spoken_text_builder = SpokenTextBuilder()
+        self.file_maker = FileMaker()
 
         self.create_meeting_tools()
         self.create_report_tools()
@@ -116,7 +117,7 @@ class MeetingModule:
             report_validator=self.report_validator,
             sender=self.message_sender,
         )
-        self.report_exporter = ReportExporter(meeting_store=self.meeting_store, exporter=StudyExporter())
+        self.report_exporter = ReportExporter(meeting_store=self.meeting_store, file_maker=self.file_maker)
 
 
     def create_audio_tools(self):

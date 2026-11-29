@@ -1,4 +1,3 @@
-import re
 from datetime import datetime
 
 from modules.study.study_tool import StudyTool
@@ -7,12 +6,12 @@ from modules.study.study_tool import StudyTool
 class StudyLibrary(StudyTool):
     """Bibliothèque : retrouve, exporte et supprime tes quiz, et donne la vue d'ensemble de tes matières."""
 
-    def __init__(self, course_store, quiz_maker, subject_manager, revision_planner, study_exporter):
+    def __init__(self, course_store, quiz_maker, subject_manager, revision_planner, file_maker):
         super().__init__(course_store=course_store)
         self.quiz_maker = quiz_maker
         self.subject_manager = subject_manager
         self.revision_planner = revision_planner
-        self.study_exporter = study_exporter
+        self.file_maker = file_maker
 
 
     def record_correction(self, quiz_id, correction):
@@ -152,28 +151,16 @@ class StudyLibrary(StudyTool):
         if row is None:
             return None
 
-        if file_format not in self.study_exporter.formats:
-            raise ValueError("Format inconnu : choisis pdf, docx ou md.")
+        self.file_maker.check_format(file_format=file_format)
 
-        markdown = self.build_quiz_markdown(quiz_id=quiz_id, quiz=row["quiz"], row=row)
+        safe_course = self.file_maker.safe_name(text=row["course_id"], default="")
 
-        if file_format == "md":
-            data = markdown.encode("utf-8")
-        else:
-            blocks = self.study_exporter.parse_markdown(markdown=markdown)
-
-            if file_format == "pdf":
-                data = self.study_exporter.build_pdf(blocks=blocks, title=f"Quiz {quiz_id}")
-            else:
-                data = self.study_exporter.build_docx(blocks=blocks)
-
-        file_info = self.study_exporter.formats[file_format]
-
-        return {
-            "file_name": f"jarvis_quiz_{re.sub(r'[^A-Za-z0-9_-]+', '_', row['course_id']).strip('_')}_{quiz_id}.{file_info['extension']}",
-            "media_type": file_info["media_type"],
-            "data": data,
-        }
+        return self.file_maker.make_file(
+            markdown=self.build_quiz_markdown(quiz_id=quiz_id, quiz=row["quiz"], row=row),
+            title=f"Quiz {quiz_id}",
+            file_format=file_format,
+            file_name=f"jarvis_quiz_{safe_course}_{quiz_id}",
+        )
 
 
     def get_library(self, subject=None):

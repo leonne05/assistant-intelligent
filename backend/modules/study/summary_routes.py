@@ -96,7 +96,7 @@ def export_course(
         raise HTTPException(status_code=404, detail="Cours introuvable.")
 
     try:
-        exported = study_module.study_exporter.export(
+        exported = study_module.course_exporter.export(
             course_id=course_id,
             course=course,
             file_format=file_format or "pdf",

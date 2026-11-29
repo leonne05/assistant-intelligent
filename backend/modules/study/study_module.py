@@ -1,6 +1,7 @@
 import os
 
 from modules.calendar_text import CalendarText
+from modules.file_maker import FileMaker
 from modules.module6_llm import LlmClient
 from modules.study.audio_splitter import AudioSplitter
 from modules.study.course_note_taker import CourseNoteTaker
@@ -9,8 +10,10 @@ from modules.study.course_summarizer import CourseSummarizer
 from modules.study.course_transcriber import CourseTranscriber
 from modules.study.event_detector import EventDetector
 from modules.study.explainer import Explainer
-from modules.study.exporter import StudyExporter
-from modules.study.flashcards import FlashcardManager
+from modules.study.course_exporter import CourseExporter
+from modules.study.flashcard_deck import FlashcardDeck
+from modules.study.flashcard_exporter import FlashcardExporter
+from modules.study.flashcard_maker import FlashcardMaker
 from modules.study.gap_tracker import GapTracker
 from modules.study.lessons import LessonProcessor
 from modules.study.library import StudyLibrary
@@ -43,7 +46,8 @@ class StudyModule:
         self.llm_client = LlmClient()
         self.calendar_text = CalendarText()
         self.course_store = CourseStore(database_path=database_path)
-        self.study_exporter = StudyExporter()
+        self.file_maker = FileMaker()
+        self.course_exporter = CourseExporter(file_maker=self.file_maker)
 
         self.create_note_tools()
         self.create_course_tools()
@@ -143,7 +147,7 @@ class StudyModule:
             gap_tracker=self.gap_tracker,
             calendar_text=self.calendar_text,
             subject_manager=self.subject_manager,
-            study_exporter=self.study_exporter,
+            file_maker=self.file_maker,
             digest_context=self.read_context(file_name="context_subject_digest.txt"),
         )
         self.revision_offers = RevisionOfferManager(
@@ -165,18 +169,18 @@ class StudyModule:
             check_context=self.read_context(file_name="context_explain_check.txt"),
         )
         self.course_marks = CourseMarks(course_store=self.course_store)
-        self.flashcards = FlashcardManager(
+        self.flashcard_maker = FlashcardMaker(
             course_store=self.course_store,
             llm_client=self.llm_client,
             quiz_maker=self.quiz_maker,
-            subject_manager=self.subject_manager,
-            study_exporter=self.study_exporter,
             flashcards_context=self.read_context(file_name="context_flashcards.txt"),
         )
+        self.flashcard_deck = FlashcardDeck(course_store=self.course_store, subject_manager=self.subject_manager)
+        self.flashcard_exporter = FlashcardExporter(flashcard_deck=self.flashcard_deck, file_maker=self.file_maker)
         self.study_library = StudyLibrary(
             course_store=self.course_store,
             quiz_maker=self.quiz_maker,
             subject_manager=self.subject_manager,
             revision_planner=self.revision_planner,
-            study_exporter=self.study_exporter,
+            file_maker=self.file_maker,
         )

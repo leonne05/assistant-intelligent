@@ -26,7 +26,7 @@ def make_download(exported):
 def create_flashcards(course_id: str, request: FlashcardRequest):
 
     try:
-        deck = study_module.flashcards.generate(course_id=course_id, card_count=request.card_count)
+        deck = study_module.flashcard_maker.generate(course_id=course_id, card_count=request.card_count)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
     except Exception:
@@ -40,7 +40,7 @@ def create_flashcards(course_id: str, request: FlashcardRequest):
 
 @router.get("/courses/{course_id}/flashcards")
 def get_flashcards(course_id: str):
-    deck = study_module.flashcards.get_deck(course_id=course_id)
+    deck = study_module.flashcard_deck.get_deck(course_id=course_id)
 
     if deck is None:
         raise HTTPException(status_code=404, detail="Cours introuvable.")
@@ -52,7 +52,7 @@ def get_flashcards(course_id: str):
 def export_flashcards(course_id: str, file_format: str = Query("csv", alias="format")):
 
     try:
-        exported = study_module.flashcards.export_course(course_id=course_id, file_format=file_format or "csv")
+        exported = study_module.flashcard_exporter.export_course(course_id=course_id, file_format=file_format or "csv")
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
@@ -64,7 +64,7 @@ def export_flashcards(course_id: str, file_format: str = Query("csv", alias="for
 
 @router.delete("/courses/{course_id}/flashcards/{card_id}")
 def delete_flashcard(course_id: str, card_id: str):
-    deleted = study_module.flashcards.delete_card(course_id=course_id, card_id=card_id)
+    deleted = study_module.flashcard_deck.delete_card(course_id=course_id, card_id=card_id)
 
     if deleted is None:
         raise HTTPException(status_code=404, detail="Cours introuvable.")
@@ -77,7 +77,7 @@ def delete_flashcard(course_id: str, card_id: str):
 
 @router.delete("/courses/{course_id}/flashcards")
 def delete_flashcards(course_id: str):
-    count = study_module.flashcards.delete_deck(course_id=course_id)
+    count = study_module.flashcard_deck.delete_deck(course_id=course_id)
 
     if count is None:
         raise HTTPException(status_code=404, detail="Cours introuvable.")
@@ -89,7 +89,7 @@ def delete_flashcards(course_id: str):
 def get_subject_flashcards(subject: str):
 
     try:
-        deck = study_module.flashcards.get_subject_deck(subject=subject)
+        deck = study_module.flashcard_deck.get_subject_deck(subject=subject)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
@@ -103,7 +103,7 @@ def get_subject_flashcards(subject: str):
 def export_subject_flashcards(subject: str, file_format: str = Query("csv", alias="format")):
 
     try:
-        exported = study_module.flashcards.export_subject(subject=subject, file_format=file_format or "csv")
+        exported = study_module.flashcard_exporter.export_subject(subject=subject, file_format=file_format or "csv")
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
