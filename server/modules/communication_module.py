@@ -4,31 +4,40 @@ import re
 
 
 class CommunicationModule(BaseModule):
-    """Module Communications (Elyna) — VERSION DÉMO avec des messages fictifs.
+    """Module Communications (Elyna).
 
     Lire les messages autorisés, distinguer les homonymes, rédiger un message
     et ne jamais l'envoyer sans la confirmation de l'utilisateur.
+    Les messages viennent des applis que l'utilisateur a connectées
+    (Démo, Telegram, WhatsApp Business, Microsoft Teams) : voir connectors/.
     """
 
     name = "Communications"
     owner = "Elyna"
-    demo = True      # passer à False quand WhatsApp / SMS seront branchés
 
     MODEL = "ministral-8b-latest"
     YES_WORDS = {"oui", "ouais", "envoie", "envoie-le", "valide", "confirme", "ok", "vas-y", "d'accord"}
-    NO_WORDS = {"non", "annule", "stop", "laisse", "n'envoie"}
+    NO_WORDS = {"non", "annule", "stop", "laisse", "n'envoie pas"}
+    NO_APP = "Aucune messagerie n'est connectée. Choisis tes applis dans les réglages de JARVIS."
+    MIN_CONTENT_WORDS = 3   # en dessous, la phrase ne contient que le nom du contact
 
-    def __init__(self, mistral_client):
+    def __init__(self, mistral_client, connection_manager):
         super().__init__()
         self.mistral_client = mistral_client
-        self.contacts = self.read_json(file_path="./data/contacts.json")
-        self.conversations = self.read_json(file_path="./data/messages.json")
+        self.connection_manager = connection_manager
+        # Carnet d'adresses : donne la relation (client, collègue...) et le numéro de chaque contact.
+        self.address_book = self.read_json(file_path="./data/contacts.json")
         self.pending_action = None
         self.actions = {
             "SEND_MESSAGE": self.send_message,
             "SUMMARIZE_GROUP": self.summarize_group,
             "READ_MESSAGES": self.read_messages,
         }
+
+    @property
+    def demo(self):
+        # La mention "(Démo, données fictives)" n'apparaît que si seule la démo est connectée.
+        return self.connection_manager.only_demo()
 
     @staticmethod
     def read_json(file_path):
@@ -48,31 +57,53 @@ class CommunicationModule(BaseModule):
             ],
         ).choices[0].message.content.strip()
 
-    # ---------- Consulter les messages autorisés ----------
+    # ---------- Conversations des applis connectées ----------
+
+    def conversations(self):
+        return self.connection_manager.list_conversations()
+
+    @property
+    def contacts(self):
+        """Le carnet d'adresses + les personnes avec qui on a une conversation dans une appli."""
+        contacts = list(self.address_book)
+        known = {contact["name"].lower() for contact in contacts}
+        for conversation in self.conversations():
+            if conversation["type"] == "contact" and conversation["name"].lower() not in known:
+                # Pas de relation connue : on met le nom de l'appli ("Marc sur Teams" marchera).
+                contacts.append({"name": conversation["name"], "relation": conversation["app"]})
+                known.add(conversation["name"].lower())
+        return contacts
 
     def get_conversation(self, name):
-        for conversation in self.conversations:
-            if conversation["name"].lower() == name.lower() and conversation["authorized"]:
+        for conversation in self.conversations():
+            if conversation["type"] == "contact" and conversation["name"].lower() == name.lower():
                 return conversation
         return None
 
-    def get_messages(self, name):
-        conversation = self.get_conversation(name)
-        if conversation is None:
-            return []
-        return conversation["messages"]
+    # ---------- Consulter les messages autorisés ----------
 
     def read_messages(self, entities, text_interaction):
+        if not self.connection_manager.connected():
+            return self.NO_APP
+
         contacts = self.find_contacts(entities.get("contact") or text_interaction)
         if len(contacts) != 1:
             return "De qui veux-tu lire les messages ? Donne-moi le prénom et le nom."
 
-        messages = self.get_messages(contacts[0]["name"])
+        name = contacts[0]["name"]
+        conversation = self.get_conversation(name)
+        if conversation is None:
+            return f"Je ne trouve aucune conversation avec {name} dans tes applis connectées."
+        if not conversation["authorized"]:
+            return f"Je n'ai pas l'autorisation de lire les messages de {name}."
+
+        messages = self.connection_manager.get_messages(conversation, limit=10)
         if not messages:
-            return f"Je n'ai pas l'autorisation de lire les messages de {contacts[0]['name']}."
+            return f"Il n'y a pas encore de message avec {name}."
 
         last_message = messages[-1]
-        return f"Dernier message de la conversation avec {contacts[0]['name']}, de {last_message['sender']} : {last_message['content']}"
+        return (f"Dernier message de la conversation avec {name} sur {conversation['app']}, "
+                f"de {last_message['sender']} : {last_message['content']}")
 
     # ---------- Distinguer les homonymes ----------
 
@@ -83,7 +114,7 @@ class CommunicationModule(BaseModule):
 
         scores = []
         for contact in contacts:
-            contact_words = self.words(contact["name"]) | {contact["relation"].lower()}
+            contact_words = self.words(contact["name"]) | self.words(contact["relation"])
             scores.append(len(contact_words & text_words))
 
         best_score = max(scores, default=0)
@@ -95,25 +126,77 @@ class CommunicationModule(BaseModule):
     def describe(contacts):
         return " ou ".join(f"{contact['name']} ({contact['relation']})" for contact in contacts)
 
+    def extract_content(self, text_interaction, contact):
+        """Ce qui reste de la phrase une fois le nom du contact enlevé.
+        Ex : "Marc Martin, dis-lui que je serai en retard" -> "dis-lui que je serai en retard".
+        Renvoie None si la phrase ne contient que le nom."""
+        contact_words = self.words(contact["name"]) | self.words(contact["relation"])
+        remaining = [word for word in re.findall(r"[\w'-]+", text_interaction)
+                     if word.lower() not in contact_words]
+        if len(remaining) < self.MIN_CONTENT_WORDS:
+            return None
+        return " ".join(remaining)
+
     # ---------- Rédiger une réponse ----------
 
     def draft(self, contact, content):
         return self.ask_llm(
             system_prompt=(
-                "Tu rédiges un message court à envoyer de la part de l'utilisateur, à la première personne. "
-                "Adapte le ton à la relation avec le destinataire. "
+                "Tu rédiges un message court (1 à 3 phrases) à envoyer de la part de l'utilisateur, à la première personne. "
+                "Règles de ton selon la relation : "
+                "client, professeur ou supérieur : vouvoiement, poli et professionnel, commence par 'Bonjour' ; "
+                "collègue : tutoiement, cordial ; "
+                "ami ou famille : tutoiement, chaleureux. "
+                "N'invente AUCUNE information que l'utilisateur n'a pas donnée (heure, raison, lieu...). "
+                "Ne mets ni signature, ni prénom, ni texte entre crochets. "
                 "Réponds uniquement avec le texte du message, sans guillemets."
             ),
             user_prompt=f"Destinataire : {contact['name']} ({contact['relation']})\nCe que l'utilisateur veut dire : {content}",
         )
 
-    def propose(self, contact, content):
+    def is_new_request(self, text_interaction, action):
+        """Pendant la confirmation : la phrase corrige-t-elle le message, ou est-ce une autre demande ?"""
+        # 1. Si l'utilisateur nomme un autre contact connu, c'est une nouvelle demande.
+        other_contacts = [contact for contact in self.find_contacts(text_interaction)
+                          if contact["name"] != action["contact"]["name"]]
+        if other_contacts:
+            return True
+        # 2. Sinon, on demande à l'IA de trancher.
+        answer = self.ask_llm(
+            system_prompt=(
+                "JARVIS vient de proposer un message et attend que l'utilisateur le valide. "
+                "Réponds MODIFIER si la phrase de l'utilisateur corrige ou change ce message. "
+                "Réponds NOUVELLE si c'est une autre demande (écrire à quelqu'un d'autre, poser une question...). "
+                "Réponds par un seul mot."
+            ),
+            user_prompt=f"Message proposé à {action['contact']['name']} : {action['draft']}\nPhrase de l'utilisateur : {text_interaction}",
+        )
+        return "NOUVELLE" in answer.upper()
+
+    def propose(self, contact, content, conversation=None):
+        conversation = conversation or self.get_conversation(contact["name"]) \
+            or self.connection_manager.start_conversation(contact)
+        if conversation is None:
+            self.pending_action = None
+            return f"Je ne peux écrire à {contact['name']} avec aucune de tes applis connectées."
+
         draft = self.draft(contact, content)
-        self.pending_action = {"step": "confirm", "contact": contact, "draft": draft}
-        return f"Voici le message pour {contact['name']} : {draft}. Je l'envoie ?"
+        self.pending_action = {"step": "confirm", "contact": contact, "conversation": conversation, "draft": draft}
+        return f"Voici le message pour {contact['name']} sur {conversation['app']} : {draft}. Je l'envoie ?"
+
+    def ask_content_or_propose(self, contact, content):
+        """Si on ne sait pas encore quoi écrire, on le demande au lieu d'inventer."""
+        if not content:
+            self.pending_action = {"step": "content", "contact": contact}
+            return f"Que veux-tu dire à {contact['name']} ?"
+        return self.propose(contact, content)
 
     def send_message(self, entities, text_interaction):
-        content = entities.get("message_content") or text_interaction
+        if not self.connection_manager.connected():
+            return self.NO_APP
+
+        # Pas de "or text_interaction" : si l'utilisateur n'a pas dit quoi écrire, on lui demandera.
+        content = entities.get("message_content")
         name = entities.get("contact")
         if not name:
             self.pending_action = {"step": "contact", "candidates": self.contacts, "content": content}
@@ -127,7 +210,7 @@ class CommunicationModule(BaseModule):
             self.pending_action = {"step": "contact", "candidates": contacts, "content": content}
             return f"Lequel ? {self.describe(contacts)} ?"
 
-        return self.propose(contacts[0], content)
+        return self.ask_content_or_propose(contacts[0], content)
 
     # ---------- Demander confirmation avant envoi ----------
 
@@ -136,53 +219,74 @@ class CommunicationModule(BaseModule):
 
     def handle_pending(self, text_interaction):
         text_words = self.words(text_interaction)
+        action = self.pending_action
+
+        if action["step"] == "content":
+            # Ici la phrase EST le message : on n'annule que si elle ne contient qu'un mot comme "non" ou "annule".
+            if text_words and text_words <= self.NO_WORDS:
+                self.pending_action = None
+                return "D'accord, je n'envoie rien."
+            return self.propose(action["contact"], text_interaction)
+
         if text_words & self.NO_WORDS:
             self.pending_action = None
             return "D'accord, je n'envoie rien."
-
-        action = self.pending_action
 
         if action["step"] == "contact":
             contacts = self.find_contacts(text_interaction, action["candidates"])
             if len(contacts) != 1:
                 return f"Je n'ai pas compris. {self.describe(action['candidates'][:3])} ?"
-            return self.propose(contacts[0], action["content"])
+            contact = contacts[0]
+            # Si la réponse contient aussi le message ("Marc Martin, dis-lui que..."), il remplace l'ancien.
+            content = self.extract_content(text_interaction, contact) or action["content"]
+            return self.ask_content_or_propose(contact, content)
 
         # action["step"] == "confirm"
         if text_words & self.YES_WORDS:
-            self.send(action["contact"]["name"], action["draft"])
             self.pending_action = None
-            return f"C'est envoyé à {action['contact']['name']}."
+            name = action["contact"]["name"]
+            try:
+                self.connection_manager.send(action["conversation"], action["draft"])
+            except Exception as error:
+                print(f"[JARVIS] Envoi impossible à {name} : {error}", flush=True)
+                return f"Je n'ai pas réussi à envoyer le message à {name} sur {action['conversation']['app']}."
+            return f"C'est envoyé à {name} sur {action['conversation']['app']}."
 
-        # Ni oui ni non : la phrase sert à modifier le message.
-        return self.propose(action["contact"], f"{action['draft']}\nModification demandée : {text_interaction}")
+        # Ni oui ni non : soit l'utilisateur passe à autre chose, soit il corrige le message.
+        if self.is_new_request(text_interaction, action):
+            self.pending_action = None
+            return (f"D'accord, je n'envoie pas le message à {action['contact']['name']}. "
+                    "Redis-moi ta nouvelle demande.")
 
-    def send(self, name, content):
-        # Envoi simulé : on ajoute le message à la conversation.
-        conversation = self.get_conversation(name)
-        if conversation is None:
-            conversation = {"name": name, "type": "contact", "app": "SMS", "authorized": True, "messages": []}
-            self.conversations.append(conversation)
-        conversation["messages"].append({"sender": "Moi", "content": content})
+        return self.propose(action["contact"], f"{action['draft']}\nModification demandée : {text_interaction}",
+                            action["conversation"])
 
     # ---------- Résumé de groupe ----------
 
+    def groups(self):
+        return [c for c in self.conversations() if c["type"] == "group" and c["authorized"]]
+
     def find_group(self, entities, text_interaction):
         searched = f"{entities.get('topic', '')} {entities.get('contact', '')} {text_interaction}".lower()
-        for conversation in self.conversations:
-            if conversation["type"] == "group" and conversation["authorized"] and conversation["name"].lower() in searched:
-                return conversation
+        for group in self.groups():
+            if group["name"].lower() in searched:
+                return group
         return None
 
     def summarize_group(self, entities, text_interaction):
+        if not self.connection_manager.connected():
+            return self.NO_APP
+
         group = self.find_group(entities, text_interaction)
         if group is None:
-            names = ", ".join(c["name"] for c in self.conversations if c["type"] == "group" and c["authorized"])
+            names = ", ".join(group["name"] for group in self.groups()) or "aucun groupe"
             return f"Quel groupe veux-tu que je résume ? J'ai accès à : {names}."
 
         number = re.search(r"\d+", text_interaction)
         limit = int(number.group()) if number else 50
-        messages = group["messages"][-limit:]
+        messages = self.connection_manager.get_messages(group, limit=limit)
+        if not messages:
+            return f"Il n'y a aucun message à résumer dans le groupe {group['name']}."
 
         text = "\n".join(f"{message['sender']} : {message['content']}" for message in messages)
         return self.ask_llm(
