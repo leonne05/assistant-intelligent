@@ -6,10 +6,10 @@ from modules.study.study_tool import StudyTool
 class RevisionOfferManager(StudyTool):
     """Propose un plan de révision quand un examen ou un devoir approche, et applique ta réponse."""
 
-    def __init__(self, course_store, calendar_text, revision_planner):
+    def __init__(self, course_store, calendar_text, revision_plan_starter):
         super().__init__(course_store=course_store)
         self.calendar_text = calendar_text
-        self.revision_planner = revision_planner
+        self.revision_plan_starter = revision_plan_starter
         self.offered_types = ["examen", "devoir"]
 
 
@@ -128,7 +128,7 @@ class RevisionOfferManager(StudyTool):
         if not course.get("subject"):
             raise ValueError("Range d'abord ce cours dans une matière (PATCH /study/courses/{id}/subject).")
 
-        plan = self.revision_planner.prepare(
+        plan = self.revision_plan_starter.prepare(
             subject=course["subject"],
             exam_date_text=event["date"],
             minutes_per_day=minutes_per_day,

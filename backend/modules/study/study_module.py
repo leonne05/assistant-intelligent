@@ -15,16 +15,24 @@ from modules.study.flashcard_deck import FlashcardDeck
 from modules.study.flashcard_exporter import FlashcardExporter
 from modules.study.flashcard_maker import FlashcardMaker
 from modules.study.gap_tracker import GapTracker
+from modules.study.lesson_digester import LessonDigester
 from modules.study.lessons import LessonProcessor
 from modules.study.library import StudyLibrary
 from modules.study.long_audio import LongAudioProcessor
 from modules.study.marks import CourseMarks
 from modules.study.note_searcher import NoteSearcher
 from modules.study.pdf_processor import PdfProcessor
+from modules.study.quiz_archive import QuizArchive
+from modules.study.quiz_exporter import QuizExporter
 from modules.study.quiz_maker import QuizMaker
 from modules.study.review_scheduler import ReviewScheduler
+from modules.study.revision_calendar import RevisionCalendar
+from modules.study.revision_day_builder import RevisionDayBuilder
 from modules.study.revision_offers import RevisionOfferManager
-from modules.study.revision_planner import RevisionPlanner
+from modules.study.revision_plan_builder import RevisionPlanBuilder
+from modules.study.revision_plan_starter import RevisionPlanStarter
+from modules.study.revision_plan_store import RevisionPlanStore
+from modules.study.revision_plan_writer import RevisionPlanWriter
 from modules.study.study_chat import StudyChat
 from modules.study.subjects import SubjectManager
 from modules.study.vocabulary_manager import VocabularyManager
@@ -141,19 +149,33 @@ class StudyModule:
 
         self.gap_tracker = GapTracker(course_store=self.course_store)
         self.review_scheduler = ReviewScheduler(course_store=self.course_store)
-        self.revision_planner = RevisionPlanner(
+        self.lesson_digester = LessonDigester(
             course_store=self.course_store,
             llm_client=self.llm_client,
-            gap_tracker=self.gap_tracker,
-            calendar_text=self.calendar_text,
-            subject_manager=self.subject_manager,
-            file_maker=self.file_maker,
             digest_context=self.read_context(file_name="context_subject_digest.txt"),
+        )
+        self.revision_plan_starter = RevisionPlanStarter(course_store=self.course_store, subject_manager=self.subject_manager)
+        self.revision_plan_builder = RevisionPlanBuilder(
+            course_store=self.course_store,
+            gap_tracker=self.gap_tracker,
+            subject_manager=self.subject_manager,
+            lesson_digester=self.lesson_digester,
+            revision_calendar=RevisionCalendar(day_builder=RevisionDayBuilder()),
+        )
+        self.revision_plan_writer = RevisionPlanWriter(
+            course_store=self.course_store,
+            calendar_text=self.calendar_text,
+            file_maker=self.file_maker,
+        )
+        self.revision_plan_store = RevisionPlanStore(
+            course_store=self.course_store,
+            subject_manager=self.subject_manager,
+            plan_writer=self.revision_plan_writer,
         )
         self.revision_offers = RevisionOfferManager(
             course_store=self.course_store,
             calendar_text=self.calendar_text,
-            revision_planner=self.revision_planner,
+            revision_plan_starter=self.revision_plan_starter,
         )
 
 
@@ -177,10 +199,19 @@ class StudyModule:
         )
         self.flashcard_deck = FlashcardDeck(course_store=self.course_store, subject_manager=self.subject_manager)
         self.flashcard_exporter = FlashcardExporter(flashcard_deck=self.flashcard_deck, file_maker=self.file_maker)
-        self.study_library = StudyLibrary(
+        self.quiz_archive = QuizArchive(
             course_store=self.course_store,
             quiz_maker=self.quiz_maker,
             subject_manager=self.subject_manager,
-            revision_planner=self.revision_planner,
+        )
+        self.quiz_exporter = QuizExporter(
+            course_store=self.course_store,
+            quiz_archive=self.quiz_archive,
             file_maker=self.file_maker,
+        )
+        self.study_library = StudyLibrary(
+            course_store=self.course_store,
+            subject_manager=self.subject_manager,
+            quiz_archive=self.quiz_archive,
+            revision_plan_store=self.revision_plan_store,
         )

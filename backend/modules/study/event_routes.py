@@ -82,6 +82,6 @@ def answer_revision_offer(course_id: str, event_id: str, answer: RevisionAnswer,
     if result["plan"] is None:
         return {"revision": result["revision"], "plan_id": None}
 
-    background_tasks.add_task(study_module.revision_planner.process, plan_id=result["plan"]["plan_id"])
+    background_tasks.add_task(study_module.revision_plan_builder.process, plan_id=result["plan"]["plan_id"])
 
     return {"revision": result["revision"], "plan_id": result["plan"]["plan_id"], "status": "processing"}

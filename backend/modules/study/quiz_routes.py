@@ -62,7 +62,7 @@ def correct_quiz(quiz_id: str, request: QuizAnswers):
     if correction is None:
         raise HTTPException(status_code=404, detail="Quiz introuvable.")
 
-    study_module.study_library.record_correction(quiz_id=quiz_id, correction=correction)
+    study_module.quiz_archive.record_correction(quiz_id=quiz_id, correction=correction)
 
     return correction
 
