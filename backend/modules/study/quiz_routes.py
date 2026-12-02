@@ -55,7 +55,7 @@ def get_quiz(quiz_id: str):
 def correct_quiz(quiz_id: str, request: QuizAnswers):
 
     try:
-        correction = study_module.quiz_maker.correct_quiz(quiz_id=quiz_id, answers=request.answers)
+        correction = study_module.quiz_corrector.correct_quiz(quiz_id=quiz_id, answers=request.answers)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 

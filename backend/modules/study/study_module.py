@@ -9,6 +9,7 @@ from modules.study.course_store import CourseStore
 from modules.study.course_summarizer import CourseSummarizer
 from modules.study.course_transcriber import CourseTranscriber
 from modules.study.event_detector import EventDetector
+from modules.study.event_parser import EventParser
 from modules.study.explainer import Explainer
 from modules.study.course_exporter import CourseExporter
 from modules.study.flashcard_deck import FlashcardDeck
@@ -23,8 +24,10 @@ from modules.study.marks import CourseMarks
 from modules.study.note_searcher import NoteSearcher
 from modules.study.pdf_processor import PdfProcessor
 from modules.study.quiz_archive import QuizArchive
+from modules.study.quiz_corrector import QuizCorrector
 from modules.study.quiz_exporter import QuizExporter
 from modules.study.quiz_maker import QuizMaker
+from modules.study.quiz_parser import QuizParser
 from modules.study.review_scheduler import ReviewScheduler
 from modules.study.revision_calendar import RevisionCalendar
 from modules.study.revision_day_builder import RevisionDayBuilder
@@ -91,12 +94,13 @@ class StudyModule:
 
 
     def create_course_tools(self):
-        """Outils qui travaillent sur un cours : échéances, transcription, résumé, PDF, quiz."""
+        """Outils qui travaillent sur un cours : échéances, transcription, résumé, PDF, quiz et correction."""
 
         self.event_detector = EventDetector(
             course_store=self.course_store,
             llm_client=self.llm_client,
             calendar_text=self.calendar_text,
+            event_parser=EventParser(),
             events_context=self.read_context(file_name="context_events.txt"),
         )
         self.course_transcriber = CourseTranscriber(
@@ -121,8 +125,10 @@ class StudyModule:
         self.quiz_maker = QuizMaker(
             course_store=self.course_store,
             llm_client=self.llm_client,
+            quiz_parser=QuizParser(),
             quiz_context=self.read_context(file_name="context_quiz.txt"),
         )
+        self.quiz_corrector = QuizCorrector(course_store=self.course_store)
 
 
     def create_lesson_tools(self):

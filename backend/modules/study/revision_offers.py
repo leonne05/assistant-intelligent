@@ -100,17 +100,11 @@ class RevisionOfferManager(StudyTool):
                 self.save_course(course_id=course_id)
 
 
-    def answer(self, course_id, event_id, accept, minutes_per_day):
+    def find_event(self, course, event_id):
+        return next((event for event in course["events"] if event["id"] == event_id), None)
 
-        course = self.courses.get(course_id)
 
-        if course is None:
-            return None
-
-        event = next((event for event in course["events"] if event["id"] == event_id), None)
-
-        if event is None:
-            return None
+    def check_answerable(self, event):
 
         if event["status"] != "approved":
             raise ValueError("Cet événement n'est pas validé : valide-le d'abord pour que je te propose un plan.")
@@ -118,12 +112,17 @@ class RevisionOfferManager(StudyTool):
         if event.get("revision") is not None:
             raise ValueError("Tu as déjà répondu à cette proposition de plan de révision.")
 
-        if not accept:
-            self.mark_same_exam(subject=course.get("subject"), event_date=event["date"], revision="declined", plan_id=None)
-            event["revision"] = "declined"
-            self.save_course(course_id=course_id)
 
-            return {"revision": "declined", "plan": None}
+    def decline_offer(self, course_id, course, event):
+
+        self.mark_same_exam(subject=course.get("subject"), event_date=event["date"], revision="declined", plan_id=None)
+        event["revision"] = "declined"
+        self.save_course(course_id=course_id)
+
+        return {"revision": "declined", "plan": None}
+
+
+    def accept_offer(self, course_id, course, event, minutes_per_day):
 
         if not course.get("subject"):
             raise ValueError("Range d'abord ce cours dans une matière (PATCH /study/courses/{id}/subject).")
@@ -143,3 +142,23 @@ class RevisionOfferManager(StudyTool):
         self.save_course(course_id=course_id)
 
         return {"revision": "accepted", "plan": plan}
+
+
+    def answer(self, course_id, event_id, accept, minutes_per_day):
+
+        course = self.courses.get(course_id)
+
+        if course is None:
+            return None
+
+        event = self.find_event(course=course, event_id=event_id)
+
+        if event is None:
+            return None
+
+        self.check_answerable(event=event)
+
+        if not accept:
+            return self.decline_offer(course_id=course_id, course=course, event=event)
+
+        return self.accept_offer(course_id=course_id, course=course, event=event, minutes_per_day=minutes_per_day)

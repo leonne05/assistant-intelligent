@@ -12,6 +12,7 @@ from modules.meetings.agenda_editor import AgendaEditor
 from modules.meetings.appointment_detector import AppointmentDetector
 from modules.meetings.appointment_manager import AppointmentManager
 from modules.meetings.appointment_notifier import AppointmentNotifier
+from modules.meetings.appointment_parser import AppointmentParser
 from modules.meetings.conflict_detector import ConflictDetector
 from modules.meetings.consent_manager import ConsentManager
 from modules.meetings.long_audio import MeetingAudioProcessor
@@ -127,6 +128,7 @@ class MeetingModule:
             meeting_store=self.meeting_store,
             llm_client=self.llm_client,
             calendar_text=self.calendar_text,
+            appointment_parser=AppointmentParser(),
             context=self.read_context(file_name="context_meeting_appointments.txt"),
         )
         self.meeting_audio_processor = MeetingAudioProcessor(

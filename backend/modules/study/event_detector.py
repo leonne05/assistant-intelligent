@@ -1,7 +1,4 @@
-import json
-import re
 import uuid
-from datetime import date, datetime
 
 from modules.study.study_tool import StudyTool
 
@@ -9,10 +6,11 @@ from modules.study.study_tool import StudyTool
 class EventDetector(StudyTool):
     """Repère, dans un cours, les devoirs et examens annoncés par le professeur."""
 
-    def __init__(self, course_store, llm_client, calendar_text, events_context):
+    def __init__(self, course_store, llm_client, calendar_text, event_parser, events_context):
         super().__init__(course_store=course_store)
         self.llm_client = llm_client
         self.calendar_text = calendar_text
+        self.event_parser = event_parser
         self.events_context = events_context
 
         self.event_words = [
@@ -38,56 +36,17 @@ class EventDetector(StudyTool):
         return has_event_word and has_date_word
 
 
-    def parse_events(self, answer):
+    def is_known(self, course, event):
 
-        start = answer.find("[")
-        end = answer.rfind("]")
-
-        if start == -1 or end == -1:
-            return []
-
-        try:
-            raw_events = json.loads(answer[start:end + 1])
-        except ValueError:
-            return []
-
-        today = date.today()
-        events = []
-
-        for raw_event in raw_events:
-            if not isinstance(raw_event, dict):
-                continue
-
-            try:
-                event_date = datetime.strptime(str(raw_event.get("date")), "%Y-%m-%d").date()
-            except ValueError:
-                continue
-
-            if event_date < today:
-                continue
-
-            event_time = raw_event.get("time")
-            if not isinstance(event_time, str) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", event_time):
-                event_time = None
-
-            event_type = raw_event.get("type")
-            if event_type not in ("devoir", "examen", "autre"):
-                event_type = "autre"
-
-            events.append({
-                "type": event_type,
-                "title": str(raw_event.get("title") or "Échéance")[:120],
-                "date": event_date.isoformat(),
-                "time": event_time,
-                "source_sentence": str(raw_event.get("source_sentence") or "")[:300],
-            })
-
-        return events
+        return any(
+            known["type"] == event["type"] and known["date"] == event["date"] and known["time"] == event["time"]
+            for known in course["events"]
+        )
 
 
     def detect_events(self, course, chunk_text, chunk_index, paced=False):
 
-        if not self.has_event_hint(chunk_text):
+        if not self.has_event_hint(text=chunk_text):
             return []
 
         ask = self.llm_client.ask_paced if paced else self.llm_client.ask
@@ -99,13 +58,8 @@ class EventDetector(StudyTool):
 
         new_events = []
 
-        for event in self.parse_events(answer=answer):
-            already_known = any(
-                known["type"] == event["type"] and known["date"] == event["date"] and known["time"] == event["time"]
-                for known in course["events"]
-            )
-
-            if already_known:
+        for event in self.event_parser.parse(answer=answer):
+            if self.is_known(course=course, event=event):
                 continue
 
             event["id"] = uuid.uuid4().hex[:8]
