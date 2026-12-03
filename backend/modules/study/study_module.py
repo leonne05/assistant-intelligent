@@ -4,6 +4,7 @@ from modules.audio_splitter import AudioSplitter
 from modules.calendar_text import CalendarText
 from modules.file_maker import FileMaker
 from modules.module6_llm import LlmClient
+from modules.ocr_reader import OcrReader
 from modules.study.course_audio_processor import CourseAudioProcessor
 from modules.study.course_exporter import CourseExporter
 from modules.study.course_note_taker import CourseNoteTaker
@@ -125,7 +126,7 @@ class StudyModule:
             course_store=self.course_store,
             llm_client=self.llm_client,
             course_summarizer=self.course_summarizer,
-            pdf_text_reader=PdfTextReader(),
+            pdf_text_reader=PdfTextReader(ocr_reader=OcrReader(llm_client=self.llm_client)),
             pdf_summary_context=self.read_context(file_name="context_pdf_summary.txt"),
             global_summary_context=self.read_context(file_name="context_global_summary.txt"),
         )

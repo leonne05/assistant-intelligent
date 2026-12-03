@@ -2,7 +2,7 @@ from modules.study.study_tool import StudyTool
 
 
 class PdfProcessor(StudyTool):
-    """Résume le PDF d'un cours par groupes, puis le fusionne avec ce que le professeur a dit à l'oral."""
+    """Résume le PDF d'un cours (ou la photo du tableau) par groupes, puis le fusionne avec ce que le professeur a dit à l'oral."""
 
     def __init__(self, course_store, llm_client, course_summarizer, pdf_text_reader, pdf_summary_context, global_summary_context):
         super().__init__(course_store=course_store)
@@ -19,17 +19,17 @@ class PdfProcessor(StudyTool):
     def prepare_pdf(self, course_id, pdf_file_name, pdf_bytes):
 
         if len(pdf_bytes) == 0:
-            raise ValueError("Le fichier PDF est vide.")
+            raise ValueError("Le fichier (PDF ou photo) est vide.")
 
         if len(pdf_bytes) > self.max_pdf_bytes:
-            raise ValueError("Le PDF dépasse 20 Mo.")
+            raise ValueError("Le fichier (PDF ou photo) dépasse 20 Mo.")
 
         course = self.course_store.get_or_create_course(course_id=course_id)
 
         if course["pdf"] is not None and course["pdf"]["status"] == "processing":
             raise ValueError("Un PDF est déjà en cours de traitement pour ce cours.")
 
-        pdf_groups = self.pdf_text_reader.read_groups(pdf_bytes=pdf_bytes)
+        pdf_groups = self.pdf_text_reader.read_groups(document_bytes=pdf_bytes, file_name=pdf_file_name)
 
         course["pdf"] = {
             "file_name": pdf_file_name,

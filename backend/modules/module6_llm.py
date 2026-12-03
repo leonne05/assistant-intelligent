@@ -1,3 +1,4 @@
+import base64
 from dotenv import load_dotenv
 import os
 import threading
@@ -8,11 +9,12 @@ load_dotenv()
 
 
 class LlmClient:
-    """Parle à Mistral : texte (chat) et transcription audio (Voxtral)."""
+    """Parle à Mistral : texte (chat), transcription audio (Voxtral) et lecture des documents scannés et des images (OCR)."""
 
     def __init__(self):
         self.text_model = os.environ.get("MISTRAL_TEXT_MODEL", "mistral-small-latest")
         self.audio_model = "voxtral-mini-latest"
+        self.ocr_model = "mistral-ocr-latest"
 
         self.mistral_client = None
         self.token_log = []
@@ -186,3 +188,20 @@ class LlmClient:
             )
 
         return transcription.text
+
+
+    def read_document(self, document_bytes, mime_type):
+        """Lit un PDF ou une image avec Mistral OCR ; renvoie le texte de chaque page, en markdown."""
+
+        self.pace_mistral()
+
+        document_type = "document_url" if mime_type == "application/pdf" else "image_url"
+        data_url = f"data:{mime_type};base64," + base64.b64encode(document_bytes).decode("utf-8")
+
+        response = self.get_mistral_client().ocr.process(
+            model=self.ocr_model,
+            document={"type": document_type, document_type: data_url},
+            include_image_base64=False,
+        )
+
+        return [page.markdown for page in response.pages]
