@@ -8,7 +8,6 @@ class CourseTranscriber(ChunkTranscriber):
         super().__init__(
             llm_client=llm_client,
             note_taker=note_taker,
-            default_prompt="Transcription d'un cours en français.",
             consent_message="Autorisation refusée : je ne transcris pas sans ton accord.",
         )
         self.course_store = course_store
@@ -19,24 +18,7 @@ class CourseTranscriber(ChunkTranscriber):
 
         self.check_audio(audio_bytes=audio_bytes, user_consent=user_consent)
 
-        transcript = self.llm_client.transcribe(
-            audio_file_name=audio_file_name,
-            audio_bytes=audio_bytes,
-            language="fr",
-            prompt=self.default_prompt,
-        )
-
-        return transcript
-
-
-    def build_transcription_prompt(self, course):
-
-        vocabulary = course.get("vocabulary")
-
-        if not vocabulary:
-            return self.default_prompt
-
-        return f"{self.default_prompt} Vocabulaire : {', '.join(vocabulary)}."[:600]
+        return self.transcribe_audio(audio_file_name=audio_file_name, audio_bytes=audio_bytes, vocabulary=None)
 
 
     def find_events(self, course, chunk_text, chunk_index):
@@ -58,7 +40,6 @@ class CourseTranscriber(ChunkTranscriber):
         chunk_text = self.transcribe_audio(
             audio_file_name=audio_file_name,
             audio_bytes=audio_bytes,
-            prompt=self.build_transcription_prompt(course=course),
             vocabulary=course.get("vocabulary"),
         )
         chunk_summary = self.take_notes(chunk_text=chunk_text, vocabulary=course.get("vocabulary"))

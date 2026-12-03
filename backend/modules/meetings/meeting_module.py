@@ -1,13 +1,13 @@
 import os
 
+from modules.audio_splitter import AudioSplitter
 from modules.calendar_text import CalendarText
 from modules.file_maker import FileMaker
 from modules.module6_llm import LlmClient
 from modules.simulated_agenda import SimulatedAgenda
 from modules.speech import SpokenTextBuilder
-from modules.study.audio_splitter import AudioSplitter
-from modules.meetings.action_tracker import ActionTracker
 from modules.meetings.action_editor import ActionEditor
+from modules.meetings.action_tracker import ActionTracker
 from modules.meetings.agenda_editor import AgendaEditor
 from modules.meetings.appointment_detector import AppointmentDetector
 from modules.meetings.appointment_manager import AppointmentManager
@@ -15,7 +15,7 @@ from modules.meetings.appointment_notifier import AppointmentNotifier
 from modules.meetings.appointment_parser import AppointmentParser
 from modules.meetings.conflict_detector import ConflictDetector
 from modules.meetings.consent_manager import ConsentManager
-from modules.meetings.long_audio import MeetingAudioProcessor
+from modules.meetings.meeting_audio_processor import MeetingAudioProcessor
 from modules.meetings.meeting_chat import MeetingChat
 from modules.meetings.meeting_creator import MeetingCreator
 from modules.meetings.meeting_note_taker import MeetingNoteTaker

@@ -77,7 +77,7 @@ def upload_long_audio(
     audio_bytes = audio_file.file.read()
 
     try:
-        study_module.long_audio_processor.prepare(
+        study_module.course_audio_processor.prepare(
             course_id=course_id,
             audio_file_name=audio_file.filename,
             audio_bytes=audio_bytes,
@@ -89,7 +89,7 @@ def upload_long_audio(
         raise HTTPException(status_code=400, detail=str(error))
 
     background_tasks.add_task(
-        study_module.long_audio_processor.process,
+        study_module.course_audio_processor.process,
         course_id=course_id,
         audio_file_name=audio_file.filename,
         audio_bytes=audio_bytes,
@@ -100,7 +100,7 @@ def upload_long_audio(
 
 @router.get("/courses/{course_id}/audio")
 def get_long_audio_status(course_id: str):
-    status = study_module.long_audio_processor.get_status(course_id=course_id)
+    status = study_module.course_audio_processor.get_status(course_id=course_id)
 
     if status is None:
         raise HTTPException(status_code=404, detail="Aucun audio long en cours pour ce cours.")

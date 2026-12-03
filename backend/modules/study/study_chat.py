@@ -4,23 +4,15 @@ from modules.study.study_tool import StudyTool
 class StudyChat(StudyTool):
     """Répond aux questions de l'étudiant à partir de ses cours, et garde l'historique de la conversation."""
 
-    def __init__(self, course_store, llm_client, note_searcher, context):
+    def __init__(self, course_store, llm_client, note_searcher, context, answer_reminder):
         super().__init__(course_store=course_store)
         self.llm_client = llm_client
         self.note_searcher = note_searcher
         self.context = context
+        self.answer_reminder = answer_reminder
 
         self.history_size = 10
         self.max_history_chars = 6000
-        self.answer_reminder = (
-            "## Rappel avant de répondre\n"
-            "- Réponds en 150 mots maximum, sauf si l'étudiant demande plus de détails.\n"
-            "- Écris les formules en texte simple, par exemple : f'(x) = 2x ou (x+h)^2. "
-            "Aucun code LaTeX : rien qui commence par une barre oblique inverse.\n"
-            "- Si un extrait contient un exemple ou une explication du cours, utilise-le en priorité.\n"
-            "- Si aucun extrait ne répond, dis-le en une phrase, puis donne au plus une courte explication générale. "
-            "Ne dis jamais ce que le professeur a dit ou insiste à dire si ce n'est pas dans un extrait."
-        )
 
 
     def ask_llm(self, text_interaction):

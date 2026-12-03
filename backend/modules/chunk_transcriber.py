@@ -5,14 +5,13 @@ class ChunkTranscriber:
     et l'ajoute au texte déjà reçu. Chaque classe fille dit où ranger le morceau et ce qu'elle vérifie en plus.
     """
 
-    def __init__(self, llm_client, note_taker, default_prompt, consent_message):
+    def __init__(self, llm_client, note_taker, consent_message):
 
         if type(self) is ChunkTranscriber:
             raise TypeError("ChunkTranscriber est une classe mère : crée plutôt une de ses classes filles.")
 
         self.llm_client = llm_client
         self.note_taker = note_taker
-        self.default_prompt = default_prompt
         self.consent_message = consent_message
 
         self.max_audio_size = 25 * 1024 * 1024
@@ -44,12 +43,11 @@ class ChunkTranscriber:
         return chunk_index
 
 
-    def transcribe_audio(self, audio_file_name, audio_bytes, prompt, vocabulary):
+    def transcribe_audio(self, audio_file_name, audio_bytes, vocabulary):
         return self.llm_client.transcribe(
             audio_file_name=audio_file_name,
             audio_bytes=audio_bytes,
             language="fr",
-            prompt=prompt,
             vocabulary=vocabulary,
         )
 

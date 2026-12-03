@@ -1,9 +1,11 @@
 import os
 
+from modules.audio_splitter import AudioSplitter
 from modules.calendar_text import CalendarText
 from modules.file_maker import FileMaker
 from modules.module6_llm import LlmClient
-from modules.study.audio_splitter import AudioSplitter
+from modules.study.course_audio_processor import CourseAudioProcessor
+from modules.study.course_exporter import CourseExporter
 from modules.study.course_note_taker import CourseNoteTaker
 from modules.study.course_store import CourseStore
 from modules.study.course_summarizer import CourseSummarizer
@@ -11,7 +13,6 @@ from modules.study.course_transcriber import CourseTranscriber
 from modules.study.event_detector import EventDetector
 from modules.study.event_parser import EventParser
 from modules.study.explainer import Explainer
-from modules.study.course_exporter import CourseExporter
 from modules.study.flashcard_deck import FlashcardDeck
 from modules.study.flashcard_exporter import FlashcardExporter
 from modules.study.flashcard_maker import FlashcardMaker
@@ -19,7 +20,6 @@ from modules.study.gap_tracker import GapTracker
 from modules.study.lesson_digester import LessonDigester
 from modules.study.lessons import LessonProcessor
 from modules.study.library import StudyLibrary
-from modules.study.long_audio import LongAudioProcessor
 from modules.study.marks import CourseMarks
 from modules.study.note_searcher import NoteSearcher
 from modules.study.pdf_processor import PdfProcessor
@@ -86,6 +86,7 @@ class StudyModule:
             llm_client=self.llm_client,
             note_searcher=self.note_searcher,
             context=self.read_context(file_name="context_study.txt"),
+            answer_reminder=self.read_context(file_name="context_study_reminder.txt"),
         )
         self.vocabulary_manager = VocabularyManager(
             course_store=self.course_store,
@@ -137,7 +138,7 @@ class StudyModule:
         """Outils qui rangent et traitent les leçons : matières, long audio, leçon complète."""
 
         self.subject_manager = SubjectManager(course_store=self.course_store, note_searcher=self.note_searcher)
-        self.long_audio_processor = LongAudioProcessor(
+        self.course_audio_processor = CourseAudioProcessor(
             course_store=self.course_store,
             llm_client=self.llm_client,
             course_transcriber=self.course_transcriber,
@@ -148,7 +149,7 @@ class StudyModule:
             vocabulary_manager=self.vocabulary_manager,
             course_summarizer=self.course_summarizer,
             pdf_processor=self.pdf_processor,
-            long_audio_processor=self.long_audio_processor,
+            course_audio_processor=self.course_audio_processor,
         )
 
 

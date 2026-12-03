@@ -8,7 +8,6 @@ class MeetingTranscriber(ChunkTranscriber):
         super().__init__(
             llm_client=llm_client,
             note_taker=note_taker,
-            default_prompt="Transcription d'une réunion en français.",
             consent_message="Autorisation refusée : je n'enregistre pas sans ton accord.",
         )
         self.meeting_store = meeting_store
@@ -28,20 +27,6 @@ class MeetingTranscriber(ChunkTranscriber):
         return words[:100]
 
 
-    def get_transcription_prompt(self, meeting):
-
-        hints = []
-        names = [participant["name"] for participant in meeting["participants"]]
-
-        if names:
-            hints.append("Participants : " + ", ".join(names) + ".")
-
-        if meeting["agenda"]:
-            hints.append("Sujets : " + ", ".join(meeting["agenda"]) + ".")
-
-        return (self.default_prompt + " " + " ".join(hints))[:400]
-
-
     def transcribe_chunk(self, meeting_id, audio_file_name, audio_bytes, user_consent, chunk_index=None):
 
         meeting = self.meeting_store.get_meeting(meeting_id=meeting_id)
@@ -56,7 +41,6 @@ class MeetingTranscriber(ChunkTranscriber):
         chunk_text = self.transcribe_audio(
             audio_file_name=audio_file_name,
             audio_bytes=audio_bytes,
-            prompt=self.get_transcription_prompt(meeting=meeting),
             vocabulary=self.get_vocabulary(meeting=meeting),
         )
         chunk_summary = self.take_notes(chunk_text=chunk_text, meeting=meeting)

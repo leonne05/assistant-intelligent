@@ -1,7 +1,7 @@
 from modules.audio_job_processor import AudioJobProcessor
 
 
-class LongAudioProcessor(AudioJobProcessor):
+class CourseAudioProcessor(AudioJobProcessor):
     """Transcrit l'audio d'un cours, morceau par morceau."""
 
     def __init__(self, course_store, llm_client, course_transcriber, splitter):

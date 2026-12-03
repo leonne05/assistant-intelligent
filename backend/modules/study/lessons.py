@@ -4,12 +4,12 @@ from modules.study.study_tool import StudyTool
 class LessonProcessor(StudyTool):
     """Traite une leçon complète en arrière-plan : vocabulaire, transcription des audios, résumé, puis PDF."""
 
-    def __init__(self, course_store, vocabulary_manager, course_summarizer, pdf_processor, long_audio_processor):
+    def __init__(self, course_store, vocabulary_manager, course_summarizer, pdf_processor, course_audio_processor):
         super().__init__(course_store=course_store)
         self.vocabulary_manager = vocabulary_manager
         self.course_summarizer = course_summarizer
         self.pdf_processor = pdf_processor
-        self.long_audio_processor = long_audio_processor
+        self.course_audio_processor = course_audio_processor
         self.jobs = {}
 
 
@@ -24,12 +24,12 @@ class LessonProcessor(StudyTool):
             if len(audio_bytes) == 0:
                 raise ValueError(f"Le fichier audio {audio_file_name} est vide.")
 
-            if len(audio_bytes) > self.long_audio_processor.max_audio_bytes:
+            if len(audio_bytes) > self.course_audio_processor.max_audio_bytes:
                 raise ValueError(f"Le fichier audio {audio_file_name} dépasse 600 Mo.")
 
             total_size += len(audio_bytes)
 
-        if total_size > 4 * self.long_audio_processor.max_audio_bytes:
+        if total_size > 4 * self.course_audio_processor.max_audio_bytes:
             raise ValueError("Les fichiers audio sont trop volumineux pour une seule leçon.")
 
 
@@ -51,19 +51,19 @@ class LessonProcessor(StudyTool):
 
     def transcribe_audio(self, course_id, audio_file_name, audio_bytes):
 
-        self.long_audio_processor.prepare(
+        self.course_audio_processor.prepare(
             course_id=course_id,
             audio_file_name=audio_file_name,
             audio_bytes=audio_bytes,
             user_consent=True,
         )
-        self.long_audio_processor.process(
+        self.course_audio_processor.process(
             course_id=course_id,
             audio_file_name=audio_file_name,
             audio_bytes=audio_bytes,
         )
 
-        audio_job = self.long_audio_processor.jobs[course_id]
+        audio_job = self.course_audio_processor.jobs[course_id]
 
         if audio_job["status"] == "error":
             raise RuntimeError("Audio : " + str(audio_job["error"]))
@@ -173,6 +173,6 @@ class LessonProcessor(StudyTool):
             **job,
             "chunk_count": course["chunk_count"] if course else 0,
             "vocabulary": course.get("vocabulary", []) if course else [],
-            "audio": self.long_audio_processor.get_status(course_id=course_id),
+            "audio": self.course_audio_processor.get_status(course_id=course_id),
             "pdf": {key: value for key, value in pdf.items() if key != "summary"} if pdf is not None else None,
         }

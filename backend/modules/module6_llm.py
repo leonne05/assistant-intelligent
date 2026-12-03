@@ -117,7 +117,7 @@ class LlmClient:
             ],
         )
 
-        self.record_tokens(self.estimate_tokens(context + text_interaction + response))
+        self.record_tokens(tokens=self.estimate_tokens(text=context + text_interaction + response))
 
         return response
 
@@ -129,14 +129,14 @@ class LlmClient:
         response = self.complete(messages=messages)
 
         history_text = "".join(message["content"] for message in history)
-        self.record_tokens(self.estimate_tokens(context + history_text + text_interaction + response))
+        self.record_tokens(tokens=self.estimate_tokens(text=context + history_text + text_interaction + response))
 
         return response
 
 
     def ask_paced(self, context, text_interaction):
 
-        needed_tokens = self.estimate_tokens(context + text_interaction) + 1500
+        needed_tokens = self.estimate_tokens(text=context + text_interaction) + 1500
         self.wait_for_budget(tokens=needed_tokens)
 
         for attempt in range(3):
@@ -161,8 +161,8 @@ class LlmClient:
         return words[:100]
 
 
-    def transcribe(self, audio_file_name, audio_bytes, language, prompt=None, vocabulary=None):
-        """Transcrit un audio. `prompt` n'est pas utilisé par Voxtral : il reste pour ne pas changer les appels existants."""
+    def transcribe(self, audio_file_name, audio_bytes, language, vocabulary=None):
+        """Transcrit un audio avec Voxtral ; le vocabulaire du cours l'aide à bien écrire les mots techniques."""
 
         self.pace_mistral()
 
