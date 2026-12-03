@@ -1,4 +1,3 @@
-cat > .gitignore << 'EOF'
 # secrets
 .env
 .env.*
@@ -22,9 +21,9 @@ ios/Pods/
 .DS_Store
 .idea/
 .vscode/
-EOF
-   # backend kept locally, excluded from Git (sauf les fichiers du module 6)
-   /backend/*
-   !/backend/modules/
-   !/backend/main_module6.py
-   !/backend/requirements-module6.txt
+
+# backend gardé en local, exclu de Git (sauf les fichiers du module 6)
+/backend/*
+!/backend/modules/
+!/backend/main_module6.py
+!/backend/requirements-module6.txt
