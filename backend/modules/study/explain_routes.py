@@ -48,7 +48,7 @@ def explain_topic(request: ExplainRequest):
 def check_explanation(request: ExplainCheck):
 
     try:
-        result = study_module.explainer.check(
+        result = study_module.explanation_checker.check(
             topic=request.topic,
             question=request.question,
             answer=request.answer,

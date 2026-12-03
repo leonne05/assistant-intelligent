@@ -1,16 +1,16 @@
 import uuid
 
-from modules.study.marks import CourseMarks
 from modules.study.study_tool import StudyTool
 
 
 class QuizMaker(StudyTool):
     """Fabrique un quiz à partir d'un cours et le présente sans les réponses."""
 
-    def __init__(self, course_store, llm_client, quiz_parser, quiz_context):
+    def __init__(self, course_store, llm_client, quiz_parser, mark_formatter, quiz_context):
         super().__init__(course_store=course_store)
         self.llm_client = llm_client
         self.quiz_parser = quiz_parser
+        self.mark_formatter = mark_formatter
         self.quiz_context = quiz_context
 
         self.max_quiz_chars = 9000
@@ -30,7 +30,7 @@ class QuizMaker(StudyTool):
         marks = course.get("marks", [])
 
         if marks:
-            material = CourseMarks.build_section(marks=marks) + "\n\n" + material
+            material = self.mark_formatter.build_section(marks=marks) + "\n\n" + material
 
         return material[:self.max_quiz_chars]
 

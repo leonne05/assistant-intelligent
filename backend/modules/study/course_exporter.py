@@ -1,14 +1,13 @@
 from datetime import date
 import re
 
-from modules.study.marks import CourseMarks
-
 
 class CourseExporter:
     """Prépare le fichier d'un cours à télécharger : son résumé, ou sa fiche complète (résumés, notes, transcription)."""
 
-    def __init__(self, file_maker):
+    def __init__(self, file_maker, mark_formatter):
         self.file_maker = file_maker
+        self.mark_formatter = mark_formatter
         self.contents = {"summary": "resume", "full": "fiche-complete"}
 
 
@@ -22,7 +21,7 @@ class CourseExporter:
         if not summary:
             return summary
 
-        return CourseMarks.apply(text=summary, marks=course.get("marks", []))
+        return self.mark_formatter.apply(text=summary, marks=course.get("marks", []))
 
 
     def demote_headings(self, text):
@@ -61,7 +60,7 @@ class CourseExporter:
         parts = [f"# Cours {course_id} - fiche complète", footer]
 
         if course.get("marks"):
-            parts.append(CourseMarks.build_section(marks=course["marks"]))
+            parts.append(self.mark_formatter.build_section(marks=course["marks"]))
 
         if course["pdf"] is not None and course["pdf"]["summary"]:
             parts.append("## Résumé global (PDF et explications orales)")

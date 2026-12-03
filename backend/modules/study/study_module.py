@@ -13,6 +13,7 @@ from modules.study.course_transcriber import CourseTranscriber
 from modules.study.event_detector import EventDetector
 from modules.study.event_parser import EventParser
 from modules.study.explainer import Explainer
+from modules.study.explanation_checker import ExplanationChecker
 from modules.study.flashcard_deck import FlashcardDeck
 from modules.study.flashcard_exporter import FlashcardExporter
 from modules.study.flashcard_maker import FlashcardMaker
@@ -20,6 +21,7 @@ from modules.study.gap_tracker import GapTracker
 from modules.study.lesson_digester import LessonDigester
 from modules.study.lessons import LessonProcessor
 from modules.study.library import StudyLibrary
+from modules.study.mark_formatter import MarkFormatter
 from modules.study.marks import CourseMarks
 from modules.study.note_searcher import NoteSearcher
 from modules.study.pdf_processor import PdfProcessor
@@ -59,7 +61,8 @@ class StudyModule:
         self.calendar_text = CalendarText()
         self.course_store = CourseStore(database_path=database_path)
         self.file_maker = FileMaker()
-        self.course_exporter = CourseExporter(file_maker=self.file_maker)
+        self.mark_formatter = MarkFormatter()
+        self.course_exporter = CourseExporter(file_maker=self.file_maker, mark_formatter=self.mark_formatter)
 
         self.create_note_tools()
         self.create_course_tools()
@@ -129,6 +132,7 @@ class StudyModule:
             course_store=self.course_store,
             llm_client=self.llm_client,
             quiz_parser=QuizParser(),
+            mark_formatter=self.mark_formatter,
             quiz_context=self.read_context(file_name="context_quiz.txt"),
         )
         self.quiz_corrector = QuizCorrector(course_store=self.course_store)
@@ -189,17 +193,23 @@ class StudyModule:
 
 
     def create_practice_tools(self):
-        """Outils pour s'entraîner : explications, passages marqués, fiches et bibliothèque."""
+        """Outils pour s'entraîner : explications et corrections, passages marqués, fiches et bibliothèque."""
 
         self.explainer = Explainer(
             course_store=self.course_store,
             llm_client=self.llm_client,
             note_searcher=self.note_searcher,
             subject_manager=self.subject_manager,
-            explain_context=self.read_context(file_name="context_explain.txt"),
-            check_context=self.read_context(file_name="context_explain_check.txt"),
+            context=self.read_context(file_name="context_explain.txt"),
         )
-        self.course_marks = CourseMarks(course_store=self.course_store)
+        self.explanation_checker = ExplanationChecker(
+            course_store=self.course_store,
+            llm_client=self.llm_client,
+            note_searcher=self.note_searcher,
+            subject_manager=self.subject_manager,
+            context=self.read_context(file_name="context_explain_check.txt"),
+        )
+        self.course_marks = CourseMarks(course_store=self.course_store, mark_formatter=self.mark_formatter)
         self.flashcard_maker = FlashcardMaker(
             course_store=self.course_store,
             llm_client=self.llm_client,

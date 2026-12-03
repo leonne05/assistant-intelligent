@@ -1,63 +1,16 @@
-import re
 from datetime import datetime
 
 from modules.study.study_tool import StudyTool
 
 
 class CourseMarks(StudyTool):
-    """Garde les passages que tu as marqués dans un cours et les met en gras dans le résumé."""
+    """Garde les passages que tu as marqués dans un cours : ajouter, lister, supprimer, et résumé avec ces passages en gras."""
 
-    def __init__(self, course_store):
+    def __init__(self, course_store, mark_formatter):
         super().__init__(course_store=course_store)
+        self.mark_formatter = mark_formatter
         self.max_length = 500
         self.max_marks = 50
-
-
-    @staticmethod
-    def build_section(marks):
-
-        if not marks:
-            return ""
-
-        lines = [f"- **{mark['text']}**" for mark in marks]
-
-        return "## Passages marqués par toi\n\n" + "\n".join(lines)
-
-
-    @staticmethod
-    def apply_bold(text, marks):
-
-        for mark in marks:
-            words = mark["text"].split()
-
-            if not words:
-                continue
-
-            pattern = re.compile(r"\s+".join(re.escape(word) for word in words), re.IGNORECASE)
-
-            def bold(match):
-                before = match.string[max(0, match.start() - 2):match.start()]
-                after = match.string[match.end():match.end() + 2]
-
-                if before == "**" and after == "**":
-                    return match.group(0)
-
-                return f"**{match.group(0)}**"
-
-            text = pattern.sub(bold, text)
-
-        return text
-
-
-    @staticmethod
-    def apply(text, marks):
-
-        if not marks:
-            return text
-
-        marked_text = CourseMarks.apply_bold(text=text, marks=marks)
-
-        return marked_text.rstrip() + "\n\n" + CourseMarks.build_section(marks=marks)
 
 
     def add_mark(self, course_id, text):
@@ -133,6 +86,6 @@ class CourseMarks(StudyTool):
 
         return {
             "course_id": course_id,
-            "summary": self.apply(text=summary, marks=course.get("marks", [])),
+            "summary": self.mark_formatter.apply(text=summary, marks=course.get("marks", [])),
             "mark_count": len(course.get("marks", [])),
         }
