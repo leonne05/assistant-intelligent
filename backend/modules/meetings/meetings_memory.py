@@ -5,12 +5,7 @@ class MeetingsMemory(SqliteMemory):
     """Mémoire des réunions : une table, une réunion complète en JSON par ligne."""
 
     def create_tables(self):
-        self.write(
-            "CREATE TABLE IF NOT EXISTS meetings ("
-            "meeting_id TEXT PRIMARY KEY, "
-            "data TEXT NOT NULL, "
-            "updated_at TEXT NOT NULL)"
-        )
+        self.create_json_table(table="meetings", key_column="meeting_id")
 
 
     def save_meeting(self, meeting_id, meeting):

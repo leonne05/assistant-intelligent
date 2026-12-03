@@ -7,46 +7,26 @@ class StudyMemory(SqliteMemory):
     """Mémoire des études : cours, échanges, quiz, résultats, matières et plans de révision."""
 
     def create_tables(self):
-        self.write(
-            "CREATE TABLE IF NOT EXISTS courses ("
-            "course_id TEXT PRIMARY KEY, "
-            "data TEXT NOT NULL, "
-            "updated_at TEXT NOT NULL)"
+        self.create_json_table(table="courses", key_column="course_id")
+        self.create_table(
+            table="messages",
+            columns="id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL",
         )
-        self.write(
-            "CREATE TABLE IF NOT EXISTS messages ("
-            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
-            "role TEXT NOT NULL, "
-            "content TEXT NOT NULL, "
-            "created_at TEXT NOT NULL)"
+        self.create_table(
+            table="quizzes",
+            columns="quiz_id TEXT PRIMARY KEY, course_id TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL",
         )
-        self.write(
-            "CREATE TABLE IF NOT EXISTS quizzes ("
-            "quiz_id TEXT PRIMARY KEY, "
-            "course_id TEXT NOT NULL, "
-            "data TEXT NOT NULL, "
-            "created_at TEXT NOT NULL)"
+        self.create_table(
+            table="attempts",
+            columns=(
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, quiz_id TEXT NOT NULL, course_id TEXT NOT NULL, "
+                "topic TEXT NOT NULL, correct INTEGER NOT NULL, answered_at TEXT NOT NULL"
+            ),
         )
-        self.write(
-            "CREATE TABLE IF NOT EXISTS attempts ("
-            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
-            "quiz_id TEXT NOT NULL, "
-            "course_id TEXT NOT NULL, "
-            "topic TEXT NOT NULL, "
-            "correct INTEGER NOT NULL, "
-            "answered_at TEXT NOT NULL)"
-        )
-        self.write(
-            "CREATE TABLE IF NOT EXISTS subjects ("
-            "name TEXT PRIMARY KEY, "
-            "created_at TEXT NOT NULL)"
-        )
-        self.write(
-            "CREATE TABLE IF NOT EXISTS plans ("
-            "plan_id TEXT PRIMARY KEY, "
-            "subject TEXT NOT NULL, "
-            "data TEXT NOT NULL, "
-            "created_at TEXT NOT NULL)"
+        self.create_table(table="subjects", columns="name TEXT PRIMARY KEY, created_at TEXT NOT NULL")
+        self.create_table(
+            table="plans",
+            columns="plan_id TEXT PRIMARY KEY, subject TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL",
         )
 
 

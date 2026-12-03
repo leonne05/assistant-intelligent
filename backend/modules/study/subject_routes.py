@@ -79,6 +79,26 @@ def prepare_lesson_files(course_id, audios, pdf_file_name, pdf_bytes, user_conse
     return pdf_groups
 
 
+def read_lesson_number(lesson_number):
+
+    if not lesson_number.strip():
+        return None
+
+    if not lesson_number.strip().isdigit():
+        raise HTTPException(status_code=400, detail="Le numéro de la leçon doit être un nombre entier.")
+
+    return int(lesson_number)
+
+
+def read_uploads(audio_slots, pdf_file):
+    """Lit les audios envoyés (en ignorant les cases vides) et le PDF s'il y en a un."""
+
+    audios = [(audio.filename, audio.file.read()) for audio in audio_slots if audio is not None and audio.filename]
+    pdf_bytes = pdf_file.file.read() if pdf_file is not None and pdf_file.filename else b""
+
+    return audios, pdf_bytes
+
+
 @router.post("/subjects/{subject}/lessons")
 def add_lesson(
     subject: str,
@@ -96,18 +116,14 @@ def add_lesson(
     lesson_number: str = Form(""),
     vocabulary: str = Form(""),
 ):
-    if lesson_number.strip() and not lesson_number.strip().isdigit():
-        raise HTTPException(status_code=400, detail="Le numéro de la leçon doit être un nombre entier.")
-
-    audio_slots = [audio_1, audio_2, audio_3, audio_4, audio_5, audio_6, audio_7, audio_8]
-    audios = [(audio.filename, audio.file.read()) for audio in audio_slots if audio is not None and audio.filename]
-    pdf_bytes = pdf_file.file.read() if pdf_file is not None and pdf_file.filename else b""
+    number = read_lesson_number(lesson_number=lesson_number)
+    audios, pdf_bytes = read_uploads(
+        audio_slots=[audio_1, audio_2, audio_3, audio_4, audio_5, audio_6, audio_7, audio_8],
+        pdf_file=pdf_file,
+    )
 
     try:
-        lesson = study_module.subject_manager.add_lesson(
-            subject=subject,
-            lesson_number=int(lesson_number) if lesson_number.strip() else None,
-        )
+        lesson = study_module.subject_manager.add_lesson(subject=subject, lesson_number=number)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 

@@ -69,6 +69,54 @@ class LessonProcessor(StudyTool):
             raise RuntimeError("Audio : " + str(audio_job["error"]))
 
 
+    def find_vocabulary(self, job, course_id, text):
+
+        job["step"] = "recherche du vocabulaire du cours"
+        self.vocabulary_manager.set_vocabulary(
+            course_id=course_id,
+            terms=self.vocabulary_manager.extract_vocabulary(text=text),
+        )
+
+
+    def transcribe_audios(self, job, course_id, course, audios):
+        """Transcrit les audios un par un ; renvoie le nombre de notes prises avant de connaître le vocabulaire."""
+
+        notes_without_vocabulary = 0
+
+        for index, (audio_file_name, audio_bytes) in enumerate(audios):
+            job["audio_index"] = index + 1
+            job["step"] = f"transcription de l'audio {index + 1} sur {len(audios)}"
+            self.transcribe_audio(course_id=course_id, audio_file_name=audio_file_name, audio_bytes=audio_bytes)
+
+            if index == 0 and not course.get("vocabulary"):
+                notes_without_vocabulary = course["chunk_count"]
+                self.find_vocabulary(job=job, course_id=course_id, text=course["transcript"])
+
+        return notes_without_vocabulary
+
+
+    def summarize(self, job, course_id, course, notes_without_vocabulary):
+        """Refait les notes prises sans vocabulaire (s'il y en a maintenant un), puis résume le cours."""
+
+        if notes_without_vocabulary and course.get("vocabulary"):
+            for chunk_index in range(notes_without_vocabulary):
+                course["chunk_summaries"][chunk_index] = None
+
+        job["step"] = "notes et résumé du cours"
+        self.course_summarizer.summarize_course(course_id=course_id, paced=True, progress=self.update_progress(job=job))
+
+
+    def read_pdf(self, job, course_id, pdf_groups):
+
+        job["step"] = "lecture du PDF et résumé global"
+        self.pdf_processor.process_pdf(course_id=course_id, pdf_groups=pdf_groups)
+
+        pdf = self.pdf_processor.get_pdf_status(course_id=course_id)
+
+        if pdf["status"] == "error":
+            raise RuntimeError("PDF : " + str(pdf["error"]))
+
+
     def process(self, course_id, audios, pdf_groups):
 
         job = self.jobs[course_id]
@@ -78,53 +126,21 @@ class LessonProcessor(StudyTool):
 
         try:
             if not course.get("vocabulary") and pdf_groups:
-                job["step"] = "recherche du vocabulaire du cours"
-                self.vocabulary_manager.set_vocabulary(
-                    course_id=course_id,
-                    terms=self.vocabulary_manager.extract_vocabulary(text=pdf_groups[0]),
-                )
+                self.find_vocabulary(job=job, course_id=course_id, text=pdf_groups[0])
 
-            first_notes_without_vocabulary = 0
-
-            for index, (audio_file_name, audio_bytes) in enumerate(audios):
-                job["audio_index"] = index + 1
-                job["step"] = f"transcription de l'audio {index + 1} sur {len(audios)}"
-                self.transcribe_audio(course_id=course_id, audio_file_name=audio_file_name, audio_bytes=audio_bytes)
-
-                if index == 0 and not course.get("vocabulary"):
-                    job["step"] = "recherche du vocabulaire du cours"
-                    first_notes_without_vocabulary = course["chunk_count"]
-                    self.vocabulary_manager.set_vocabulary(
-                        course_id=course_id,
-                        terms=self.vocabulary_manager.extract_vocabulary(text=course["transcript"]),
-                    )
+            notes_without_vocabulary = self.transcribe_audios(job=job, course_id=course_id, course=course, audios=audios)
 
             if live_chunks and not course.get("vocabulary"):
-                job["step"] = "recherche du vocabulaire du cours"
-                self.vocabulary_manager.set_vocabulary(
-                    course_id=course_id,
-                    terms=self.vocabulary_manager.extract_vocabulary(text=course["transcript"]),
-                )
+                self.find_vocabulary(job=job, course_id=course_id, text=course["transcript"])
 
             if live_chunks and not had_vocabulary and course.get("vocabulary"):
-                first_notes_without_vocabulary = live_chunks
+                notes_without_vocabulary = live_chunks
 
             if audios or live_chunks:
-                if first_notes_without_vocabulary and course.get("vocabulary"):
-                    for chunk_index in range(first_notes_without_vocabulary):
-                        course["chunk_summaries"][chunk_index] = None
-
-                job["step"] = "notes et résumé du cours"
-                self.course_summarizer.summarize_course(course_id=course_id, paced=True, progress=self.update_progress(job=job))
+                self.summarize(job=job, course_id=course_id, course=course, notes_without_vocabulary=notes_without_vocabulary)
 
             if pdf_groups:
-                job["step"] = "lecture du PDF et résumé global"
-                self.pdf_processor.process_pdf(course_id=course_id, pdf_groups=pdf_groups)
-
-                pdf = self.pdf_processor.get_pdf_status(course_id=course_id)
-
-                if pdf["status"] == "error":
-                    raise RuntimeError("PDF : " + str(pdf["error"]))
+                self.read_pdf(job=job, course_id=course_id, pdf_groups=pdf_groups)
 
             job["step"] = "terminé"
             job["status"] = "done"

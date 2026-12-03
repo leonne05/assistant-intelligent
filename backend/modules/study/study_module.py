@@ -23,6 +23,7 @@ from modules.study.long_audio import LongAudioProcessor
 from modules.study.marks import CourseMarks
 from modules.study.note_searcher import NoteSearcher
 from modules.study.pdf_processor import PdfProcessor
+from modules.study.pdf_text_reader import PdfTextReader
 from modules.study.quiz_archive import QuizArchive
 from modules.study.quiz_corrector import QuizCorrector
 from modules.study.quiz_exporter import QuizExporter
@@ -119,6 +120,7 @@ class StudyModule:
             course_store=self.course_store,
             llm_client=self.llm_client,
             course_summarizer=self.course_summarizer,
+            pdf_text_reader=PdfTextReader(),
             pdf_summary_context=self.read_context(file_name="context_pdf_summary.txt"),
             global_summary_context=self.read_context(file_name="context_global_summary.txt"),
         )

@@ -25,6 +25,16 @@ class SqliteMemory:
         raise NotImplementedError("La classe fille doit créer ses tables.")
 
 
+    def create_table(self, table, columns):
+        self.write(f"CREATE TABLE IF NOT EXISTS {table} ({columns})")
+
+
+    def create_json_table(self, table, key_column):
+        """Crée une table qui garde un objet complet en JSON (clé, données, date de mise à jour)."""
+
+        self.create_table(table=table, columns=f"{key_column} TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL")
+
+
     @staticmethod
     def now():
         return datetime.now().isoformat(timespec="seconds")
