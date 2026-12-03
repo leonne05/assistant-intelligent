@@ -123,7 +123,7 @@ def add_lesson(
     )
 
     try:
-        lesson = study_module.subject_manager.add_lesson(subject=subject, lesson_number=number)
+        lesson = study_module.lesson_manager.add_lesson(subject=subject, lesson_number=number)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
@@ -167,7 +167,7 @@ def get_lesson_status(course_id: str):
 def assign_course_subject(course_id: str, request: CourseSubject):
 
     try:
-        result = study_module.subject_manager.assign_course(
+        result = study_module.lesson_manager.assign_course(
             course_id=course_id,
             subject=request.subject,
             lesson_number=request.lesson_number,

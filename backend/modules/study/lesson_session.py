@@ -4,11 +4,11 @@ from modules.listening_session import ListeningSession
 class LessonSession(ListeningSession):
     """Séance d'écoute d'un cours : JARVIS écoute en direct, puis résume le cours (avec le PDF s'il y en a un)."""
 
-    def __init__(self, course_store, course_transcriber, subject_manager, lesson_processor):
+    def __init__(self, course_store, course_transcriber, lesson_manager, lesson_processor):
         super().__init__()
         self.course_store = course_store
         self.course_transcriber = course_transcriber
-        self.subject_manager = subject_manager
+        self.lesson_manager = lesson_manager
         self.lesson_processor = lesson_processor
 
         self.messages["stopped"] = "Le cours est terminé. As-tu le PDF du cours ? Envoie-le, ou dis non pour un résumé du cours seul."
@@ -38,7 +38,7 @@ class LessonSession(ListeningSession):
     def propose_lesson(self, subject, lesson_number=None):
         """Crée la leçon (dans sa matière) puis pose la question."""
 
-        lesson = self.subject_manager.add_lesson(subject=subject, lesson_number=lesson_number)
+        lesson = self.lesson_manager.add_lesson(subject=subject, lesson_number=lesson_number)
 
         try:
             status = self.propose(target_id=lesson["course_id"])

@@ -14,7 +14,7 @@ lesson_live_router = APIRouter(prefix="/live/lessons", tags=["live-lessons"])
 lesson_session = LessonSession(
     course_store=study_module.course_store,
     course_transcriber=study_module.course_transcriber,
-    subject_manager=study_module.subject_manager,
+    lesson_manager=study_module.lesson_manager,
     lesson_processor=study_module.lesson_processor,
 )
 lesson_schedule_watcher = LessonScheduleWatcher(agenda_source=meeting_module.simulated_agenda)

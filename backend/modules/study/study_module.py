@@ -19,6 +19,7 @@ from modules.study.flashcard_exporter import FlashcardExporter
 from modules.study.flashcard_maker import FlashcardMaker
 from modules.study.gap_tracker import GapTracker
 from modules.study.lesson_digester import LessonDigester
+from modules.study.lesson_manager import LessonManager
 from modules.study.lessons import LessonProcessor
 from modules.study.library import StudyLibrary
 from modules.study.mark_formatter import MarkFormatter
@@ -139,9 +140,10 @@ class StudyModule:
 
 
     def create_lesson_tools(self):
-        """Outils qui rangent et traitent les leçons : matières, long audio, leçon complète."""
+        """Outils qui rangent et traitent les leçons : matières, leçons, long audio, leçon complète."""
 
         self.subject_manager = SubjectManager(course_store=self.course_store, note_searcher=self.note_searcher)
+        self.lesson_manager = LessonManager(course_store=self.course_store, subject_manager=self.subject_manager)
         self.course_audio_processor = CourseAudioProcessor(
             course_store=self.course_store,
             llm_client=self.llm_client,
