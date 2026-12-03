@@ -26,7 +26,7 @@ class SqliteMemory:
 
 
     def create_table(self, table, columns):
-        self.write(f"CREATE TABLE IF NOT EXISTS {table} ({columns})")
+        self.write(sql=f"CREATE TABLE IF NOT EXISTS {table} ({columns})")
 
 
     def create_json_table(self, table, key_column):
@@ -72,7 +72,7 @@ class SqliteMemory:
 
     def read_one(self, sql, parameters=()):
 
-        rows = self.read(sql, parameters)
+        rows = self.read(sql=sql, parameters=parameters)
 
         return rows[0] if rows else None
 
@@ -81,17 +81,17 @@ class SqliteMemory:
         """Garde un objet en JSON dans une table (clé, données, date de mise à jour)."""
 
         self.write(
-            f"INSERT OR REPLACE INTO {table} ({key_column}, data, updated_at) VALUES (?, ?, ?)",
-            (key, json.dumps(data, ensure_ascii=False), self.now()),
+            sql=f"INSERT OR REPLACE INTO {table} ({key_column}, data, updated_at) VALUES (?, ?, ?)",
+            parameters=(key, json.dumps(data, ensure_ascii=False), self.now()),
         )
 
 
     def load_all_json(self, table, key_column):
 
-        rows = self.read(f"SELECT {key_column}, data FROM {table} ORDER BY updated_at")
+        rows = self.read(sql=f"SELECT {key_column}, data FROM {table} ORDER BY updated_at")
 
         return {key: json.loads(data) for key, data in rows}
 
 
     def delete_by_key(self, table, key_column, key):
-        return self.write(f"DELETE FROM {table} WHERE {key_column} = ?", (key,)) > 0
+        return self.write(sql=f"DELETE FROM {table} WHERE {key_column} = ?", parameters=(key,)) > 0

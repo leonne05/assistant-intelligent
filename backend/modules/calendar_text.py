@@ -21,10 +21,10 @@ class CalendarText:
 
         today = date.today()
 
-        lines = [f"Date du jour : {self.format_date(today)} ({today.isoformat()})", "", "Calendrier :"]
+        lines = [f"Date du jour : {self.format_date(day=today)} ({today.isoformat()})", "", "Calendrier :"]
 
         for day_number in range(1, self.days_ahead + 1):
             day = today + timedelta(days=day_number)
-            lines.append(f"- {self.format_date(day)} ({day.isoformat()})")
+            lines.append(f"- {self.format_date(day=day)} ({day.isoformat()})")
 
         return "\n".join(lines)

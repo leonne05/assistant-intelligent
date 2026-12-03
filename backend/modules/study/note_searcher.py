@@ -29,11 +29,11 @@ class NoteSearcher(StudyTool):
 
 
     def get_words(self, text):
-        return re.findall(r"[a-z0-9]{3,}", self.normalize_text(text))
+        return re.findall(r"[a-z0-9]{3,}", self.normalize_text(text=text))
 
 
     def get_keywords(self, question):
-        return {word[:5] for word in self.get_words(question) if word not in self.stop_words}
+        return {word[:5] for word in self.get_words(text=question) if word not in self.stop_words}
 
 
     def split_passages(self, text):
@@ -100,7 +100,7 @@ class NoteSearcher(StudyTool):
 
         for course_id, course in self.courses.items():
             for note in self.get_course_notes(course_id=course_id, course=course):
-                note_stems = [word[:5] for word in self.get_words(note["content"])]
+                note_stems = [word[:5] for word in self.get_words(text=note["content"])]
                 matches = [stem for stem in note_stems if stem in keywords]
 
                 if len(set(matches)) < needed_matches:

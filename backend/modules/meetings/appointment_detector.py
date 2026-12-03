@@ -54,7 +54,7 @@ class AppointmentDetector(MeetingTool):
             raise ValueError("Cette réunion n'a pas encore de transcription.")
 
         known = meeting.setdefault("appointments", [])
-        known_keys = {self.make_key(appointment) for appointment in known}
+        known_keys = {self.make_key(appointment=appointment) for appointment in known}
         failed_chunks = 0
 
         for chunk_text in meeting["chunks"]:
@@ -69,13 +69,13 @@ class AppointmentDetector(MeetingTool):
                 continue
 
             for appointment in found:
-                if self.make_key(appointment) in known_keys or len(known) >= self.max_appointments:
+                if self.make_key(appointment=appointment) in known_keys or len(known) >= self.max_appointments:
                     continue
 
                 appointment["appointment_id"] = uuid.uuid4().hex[:8]
                 appointment["status"] = "proposed"
                 known.append(appointment)
-                known_keys.add(self.make_key(appointment))
+                known_keys.add(self.make_key(appointment=appointment))
 
         self.save_meeting(meeting_id=meeting_id)
 

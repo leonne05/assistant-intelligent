@@ -58,7 +58,7 @@ class ConflictDetector(MeetingTool):
         conflicts = []
 
         for period in self.get_busy_periods(day=start.date(), ignore_meeting_id=ignore_meeting_id):
-            if self.overlaps(start, end, period["start"], period["end"]):
+            if self.overlaps(start_a=start, end_a=end, start_b=period["start"], end_b=period["end"]):
                 conflicts.append({
                     "title": period["title"],
                     "start": period["start"].isoformat(timespec="minutes"),

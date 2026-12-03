@@ -101,14 +101,18 @@ class ListeningSession:
 
     def answer(self, target_id, accepted):
 
-        session = self.require_state(target_id, ["proposed"], "Il n'y a aucune question en attente pour cette séance.")
+        session = self.require_state(
+            target_id=target_id,
+            allowed_states=["proposed"],
+            error_message="Il n'y a aucune question en attente pour cette séance.",
+        )
 
         if not accepted:
-            self.set_state(session, "declined")
+            self.set_state(session=session, state="declined")
             return self.get_status(target_id=target_id)
 
         self.check_can_listen(target_id=target_id)
-        self.set_state(session, "listening")
+        self.set_state(session=session, state="listening")
         session["started_at"] = datetime.now().isoformat(timespec="seconds")
 
         return self.get_status(target_id=target_id)
@@ -121,7 +125,11 @@ class ListeningSession:
         if session is not None and session["state"] == "paused":
             raise ValueError("La séance est en pause : reprends-la d'abord.")
 
-        session = self.require_state(target_id, ["listening"], "Je n'écoute pas : la séance n'est pas démarrée.")
+        session = self.require_state(
+            target_id=target_id,
+            allowed_states=["listening"],
+            error_message="Je n'écoute pas : la séance n'est pas démarrée.",
+        )
 
         self.receive_audio(target_id=target_id, audio_file_name=audio_file_name, audio_bytes=audio_bytes)
         session["chunk_count"] += 1
@@ -131,37 +139,53 @@ class ListeningSession:
 
     def pause(self, target_id):
 
-        session = self.require_state(target_id, ["listening"], "La séance n'est pas en cours d'écoute.")
-        self.set_state(session, "paused")
+        session = self.require_state(
+            target_id=target_id,
+            allowed_states=["listening"],
+            error_message="La séance n'est pas en cours d'écoute.",
+        )
+        self.set_state(session=session, state="paused")
 
         return self.get_status(target_id=target_id)
 
 
     def resume(self, target_id):
 
-        session = self.require_state(target_id, ["paused"], "La séance n'est pas en pause.")
-        self.set_state(session, "listening")
+        session = self.require_state(
+            target_id=target_id,
+            allowed_states=["paused"],
+            error_message="La séance n'est pas en pause.",
+        )
+        self.set_state(session=session, state="listening")
 
         return self.get_status(target_id=target_id)
 
 
     def stop(self, target_id):
 
-        session = self.require_state(target_id, ["listening", "paused"], "La séance n'est pas en cours.")
+        session = self.require_state(
+            target_id=target_id,
+            allowed_states=["listening", "paused"],
+            error_message="La séance n'est pas en cours.",
+        )
 
         if session["chunk_count"] == 0:
-            self.set_state(session, "cancelled")
+            self.set_state(session=session, state="cancelled")
         else:
-            self.set_state(session, "finishing" if self.finish_on_stop else "stopped")
+            self.set_state(session=session, state="finishing" if self.finish_on_stop else "stopped")
 
         return self.get_status(target_id=target_id)
 
 
     def begin_finish(self, target_id, extra=None):
 
-        session = self.require_state(target_id, ["stopped"], "La séance doit d'abord être arrêtée.")
+        session = self.require_state(
+            target_id=target_id,
+            allowed_states=["stopped"],
+            error_message="La séance doit d'abord être arrêtée.",
+        )
         self.extras[target_id] = extra
-        self.set_state(session, "finishing")
+        self.set_state(session=session, state="finishing")
 
         return self.get_status(target_id=target_id)
 
@@ -173,10 +197,10 @@ class ListeningSession:
 
         try:
             self.finish(target_id=target_id, extra=self.extras.pop(target_id, None))
-            self.set_state(session, "done")
+            self.set_state(session=session, state="done")
         except Exception as error:
             session["error"] = str(error)
-            self.set_state(session, "error")
+            self.set_state(session=session, state="error")
 
 
     def get_status(self, target_id):
