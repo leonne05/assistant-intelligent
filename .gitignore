@@ -23,5 +23,22 @@ ios/Pods/
 .idea/
 .vscode/
 EOF
-# backend kept locally, excluded from Git
-/backend/
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Configuration privée
+.env
+.env.*
+!.env.example
+
+# Google OAuth
+credentials.json
+token.json
+client_secret*.json
+backend/secrets/
+
+# Tests
+.pytest_cache/
+
